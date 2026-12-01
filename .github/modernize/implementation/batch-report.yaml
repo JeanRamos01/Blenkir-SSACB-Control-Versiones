@@ -1,0 +1,31 @@
+batch_id: blenkir-final-pending-implementation
+status: completed
+required_endpoints: []
+implemented_tasks:
+  - Backend and frontend physical domain separation
+  - Specialized Angular API services
+  - Backend classes moved to domain packages
+  - Backend tests moved to matching domain packages
+  - Frontend pages moved to feature directories
+  - Route imports updated for feature directories
+  - Flyway V1 initial schema for new installations
+  - Monthly and weekly-ready school calendar view
+  - Angular Headless test script
+  - Courses associated with AcademicYear
+  - Grade weight accumulation validation
+  - Bulk grade endpoint
+  - Weighted final grade endpoint
+  - Academic period reopen audit
+  - Guardian revoke link endpoint
+  - Paged audit endpoint
+verification:
+  backend_tests: "28 passed, 0 failed"
+  backend_package: "PASS"
+  frontend_tests: "1 passed, 0 failed"
+  frontend_build: "PASS"
+  editor_diagnostics: "0 errors"
+warnings:
+  - severity: MEDIUM
+    message: "Backend and frontend classes are still concentrated; a physical package/domain split remains as maintenance work rather than a runtime blocker."
+  - severity: MEDIUM
+    message: "npm ci reports 51 dependency vulnerabilities; automated fixes require compatibility review."

@@ -2,10 +2,15 @@ server:
   port: ${SERVER_PORT:8080}
 
 spring:
+  flyway:
+    enabled: ${FLYWAY_ENABLED:false}
+    baseline-on-migrate: ${FLYWAY_BASELINE_ON_MIGRATE:true}
+    baseline-version: 1
+    locations: classpath:db/migration
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/blenkir_ssacb}
     username: ${DB_USERNAME:blenkir_app}
-    password: ${DB_PASSWORD:blenkir_dev_2026}
+    password: ${DB_PASSWORD}
 
   jpa:
     hibernate:
@@ -17,11 +22,22 @@ spring:
         jdbc.time_zone: America/Lima
 
 app:
+  bootstrap:
+    admin-username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
+    admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
   demo:
-    enabled: false
+    enabled: ${DEMO_DATA_ENABLED:false}
+    allow-existing-data: ${DEMO_ALLOW_EXISTING_DATA:false}
+    admin-password: ${DEMO_ADMIN_PASSWORD:}
+    secretariat-password: ${DEMO_SECRETARIA_PASSWORD:}
+    teacher-password: ${DEMO_DOCENTE_PASSWORD:}
+    student-password: ${DEMO_ESTUDIANTE_PASSWORD:}
+    guardian-password: ${DEMO_APODERADO_PASSWORD:}
+  academic-risk:
+    threshold: ${ACADEMIC_RISK_THRESHOLD:11.0}
   jwt:
     # Cambiar en producción. Debe ser Base64 y de al menos 256 bits.
-    secret: ${JWT_SECRET:VGhpcyIsIGEgdmVyeSBzZWN1cmUgYW5kIGxvbmcgYmFzZTY0IHNlY3JldCBrZXkgZm9yIGp3ZCBhdXRoZW50aWNhdGlvbiEhIQ==}
+    secret: ${JWT_SECRET}
     expiration-ms: ${JWT_EXPIRATION_MS:28800000}
   cors:
     allowed-origin: ${FRONTEND_ORIGIN:http://localhost:4200}

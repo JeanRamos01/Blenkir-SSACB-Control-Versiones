@@ -1,0 +1,22 @@
+status: completed
+requirements:
+  - id: migration-v1
+    status: implemented
+  - id: monthly-calendar
+    status: implemented
+  - id: angular-test-script
+    status: implemented
+  - id: course-academic-year
+    status: implemented
+  - id: evaluation-weight-validation
+    status: implemented
+  - id: bulk-grades
+    status: implemented
+  - id: weighted-final-grade
+    status: implemented
+  - id: period-reopen-audit
+    status: implemented
+  - id: guardian-revoke
+    status: implemented
+  - id: paged-audit
+    status: implemented
