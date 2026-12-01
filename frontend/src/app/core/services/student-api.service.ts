@@ -18,4 +18,5 @@ export class StudentApiService {
   studentSummary(){return this.http.get<any>(`${this.base}/student/me/summary`);}
   grades(courseId?:number){let p=new HttpParams();if(courseId)p=p.set('courseId',courseId);return this.http.get<any[]>(`${this.base}/academic/grades`,{params:p});}
   attendance(courseId?:number){let p=new HttpParams();if(courseId)p=p.set('courseId',courseId);return this.http.get<any[]>(`${this.base}/academic/attendance`,{params:p});}
+  competencyResults(){return this.http.get<any[]>(`${this.base}/competencies/results`);}
 }

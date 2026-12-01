@@ -28,9 +28,11 @@ import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.*;
 
 @RestController
@@ -40,9 +42,66 @@ public class ExportController {
     private final StudentRepository students;
     private final EnrollmentRepository enrollments;
     private final CompetencyResultRepository results;
+
+    public record ExportGroup(String grado, String seccion) {}
+    private record ExportScope(ExportGroup group, List<Student> students, Set<Long> studentIds) {}
+
     public ExportController(StudentRepository students,EnrollmentRepository enrollments,CompetencyResultRepository results){
         this.students=students;this.enrollments=enrollments;this.results=results;
     }
+
+    @GetMapping("/siagie/groups") @Transactional(readOnly=true)
+    public List<ExportGroup> groups(){
+        var groups=students.findAll().stream()
+            .filter(s->hasText(s.getGrado())&&hasText(s.getSeccion()))
+            .map(s->new ExportGroup(s.getGrado().trim(),s.getSeccion().trim()))
+            .distinct()
+            .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        groups.sort((first,second)->{
+            int gradeOrder=first.grado().compareToIgnoreCase(second.grado());
+            return gradeOrder!=0?gradeOrder:first.seccion().compareToIgnoreCase(second.seccion());
+        });
+        return groups;
+    }
+
+    private ExportScope scope(String grado,String seccion){
+        if(!hasText(grado)||!hasText(seccion)){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Selecciona un grado y una sección.");
+        }
+        var group=new ExportGroup(grado.trim(),seccion.trim());
+        var groupStudents=students.findAll().stream()
+            .filter(s->sameGroup(s.getGrado(),s.getSeccion(),group))
+            .toList();
+        if(groupStudents.isEmpty()){
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"No existen estudiantes para el grado y sección seleccionados.");
+        }
+        var studentIds=new HashSet<Long>();
+        for(var student:groupStudents)studentIds.add(student.getId());
+        return new ExportScope(group,groupStudents,studentIds);
+    }
+
+    private static boolean hasText(String value){
+        return value!=null&&!value.isBlank();
+    }
+
+    private static boolean sameGroup(String grado,String seccion,ExportGroup group){
+        return grado!=null&&seccion!=null
+            &&grado.trim().equals(group.grado())
+            &&seccion.trim().equals(group.seccion());
+    }
+
+    private static String fileName(String base,ExportGroup group,String extension){
+        return base+"_"+filePart(group.grado())+"_"+filePart(group.seccion())+"."+extension;
+    }
+
+    private static String filePart(String value){
+        String normalized=Normalizer.normalize(value,Normalizer.Form.NFD)
+            .replaceAll("\\p{M}+","")
+            .replaceAll("[^A-Za-z0-9_-]+","_")
+            .replaceAll("^_+|_+$","");
+        return normalized.isBlank()?"grupo":normalized;
+    }
+
     private static String csv(Object x){
         String value=x==null?"":String.valueOf(x);
         // Evita que Excel interprete contenido de origen externo como fórmula.
@@ -95,45 +154,67 @@ public class ExportController {
     }
 
     @GetMapping("/siagie/students.csv") @Transactional(readOnly=true)
-    public ResponseEntity<byte[]> studentCsv(){
+    public ResponseEntity<byte[]> studentCsv(@RequestParam String grado,@RequestParam String seccion){
+        var scope=scope(grado,seccion);
         var b=new StringBuilder();row(b,"DNI","CODIGO_ESTUDIANTE","APELLIDOS","NOMBRES","FECHA_NACIMIENTO","GRADO","SECCION","ACTIVO");
-        for(var s:students.findAll())row(b,s.getDni(),s.getCodigo(),s.getApellidos(),s.getNombres(),s.getFechaNacimiento(),s.getGrado(),s.getSeccion(),s.isActivo());
-        return file("blenkir_padron_siagie_preparacion.csv",b);
+        for(var s:scope.students())row(b,s.getDni(),s.getCodigo(),s.getApellidos(),s.getNombres(),s.getFechaNacimiento(),s.getGrado(),s.getSeccion(),s.isActivo());
+        return file(fileName("blenkir_padron_siagie_preparacion",scope.group(),"csv"),b);
     }
+
     @GetMapping("/siagie/enrollments.csv") @Transactional(readOnly=true)
-    public ResponseEntity<byte[]> enrollmentCsv(){
-        var b=new StringBuilder();row(b,"DNI","CODIGO_CURSO","AREA","GRADO","SECCION","PERIODO","MATRICULA_ACTIVA");
-        for(var e:enrollments.findAll()){var s=e.getStudent();var c=e.getCourse();row(b,s.getDni(),c.getCodigo(),c.getNombre(),c.getGrado(),c.getSeccion(),c.getPeriodo(),e.isActivo());}
-        return file("blenkir_matriculas_siagie_preparacion.csv",b);
+    public ResponseEntity<byte[]> enrollmentCsv(@RequestParam String grado,@RequestParam String seccion){
+        var scope=scope(grado,seccion);
+        var b=new StringBuilder();row(b,"DNI","CODIGO_CURSO","CURSO","GRADO","SECCION","PERIODO","MATRICULA_ACTIVA");
+        for(var e:enrollments.findAll()){
+            var s=e.getStudent();var c=e.getCourse();
+            if(scope.studentIds().contains(s.getId())&&sameGroup(c.getGrado(),c.getSeccion(),scope.group())){
+                row(b,s.getDni(),c.getCodigo(),c.getNombre(),c.getGrado(),c.getSeccion(),c.getPeriodo(),e.isActivo());
+            }
+        }
+        return file(fileName("blenkir_matriculas_siagie_preparacion",scope.group(),"csv"),b);
     }
+
     @GetMapping("/siagie/competencies.csv") @Transactional(readOnly=true)
-    public ResponseEntity<byte[]> competencyCsv(){
-        var b=new StringBuilder();row(b,"DNI","AREA","COMPETENCIA","PERIODO","NIVEL","CONCLUSION_DESCRIPTIVA");
-        for(var r:results.findAll())row(b,r.getStudent().getDni(),r.getCompetency().getCourse().getNombre(),r.getCompetency().getNombre(),r.getPeriodo(),r.getNivel(),r.getConclusion());
-        return file("blenkir_competencias_siagie_preparacion.csv",b);
+    public ResponseEntity<byte[]> competencyCsv(@RequestParam String grado,@RequestParam String seccion){
+        var scope=scope(grado,seccion);
+        var b=new StringBuilder();row(b,"DNI","CURSO","COMPETENCIA","PERIODO","NIVEL","CONCLUSION_DESCRIPTIVA");
+        for(var r:results.findAll()){
+            var s=r.getStudent();var c=r.getCompetency().getCourse();
+            if(scope.studentIds().contains(s.getId())&&sameGroup(c.getGrado(),c.getSeccion(),scope.group())){
+                row(b,s.getDni(),c.getNombre(),r.getCompetency().getNombre(),r.getPeriodo(),r.getNivel(),r.getConclusion());
+            }
+        }
+        return file(fileName("blenkir_competencias_siagie_preparacion",scope.group(),"csv"),b);
     }
 
     @GetMapping("/siagie/students.xlsx") @Transactional(readOnly=true)
-    public ResponseEntity<byte[]> studentExcel(){
-        var data=students.findAll().stream()
+    public ResponseEntity<byte[]> studentExcel(@RequestParam String grado,@RequestParam String seccion){
+        var scope=scope(grado,seccion);
+        var data=scope.students().stream()
             .map(s->new Object[]{s.getDni(),s.getCodigo(),s.getApellidos(),s.getNombres(),s.getFechaNacimiento(),s.getGrado(),s.getSeccion(),s.isActivo()})
             .toList();
-        return excel("padron_estudiantes.xlsx","Padron",new String[]{"DNI","CODIGO_ESTUDIANTE","APELLIDOS","NOMBRES","FECHA_NACIMIENTO","GRADO","SECCION","ACTIVO"},data);
+        return excel(fileName("padron_estudiantes",scope.group(),"xlsx"),"Padron",new String[]{"DNI","CODIGO_ESTUDIANTE","APELLIDOS","NOMBRES","FECHA_NACIMIENTO","GRADO","SECCION","ACTIVO"},data);
     }
 
     @GetMapping("/siagie/enrollments.xlsx") @Transactional(readOnly=true)
-    public ResponseEntity<byte[]> enrollmentExcel(){
+    public ResponseEntity<byte[]> enrollmentExcel(@RequestParam String grado,@RequestParam String seccion){
+        var scope=scope(grado,seccion);
         var data=enrollments.findAll().stream()
+            .filter(e->scope.studentIds().contains(e.getStudent().getId())
+                &&sameGroup(e.getCourse().getGrado(),e.getCourse().getSeccion(),scope.group()))
             .map(e->{var s=e.getStudent();var c=e.getCourse();return new Object[]{s.getDni(),c.getCodigo(),c.getNombre(),c.getGrado(),c.getSeccion(),c.getPeriodo(),e.isActivo()};})
             .toList();
-        return excel("matriculas_por_curso.xlsx","Matriculas",new String[]{"DNI","CODIGO_CURSO","AREA","GRADO","SECCION","PERIODO","MATRICULA_ACTIVA"},data);
+        return excel(fileName("matriculas_por_curso",scope.group(),"xlsx"),"Matriculas",new String[]{"DNI","CODIGO_CURSO","CURSO","GRADO","SECCION","PERIODO","MATRICULA_ACTIVA"},data);
     }
 
     @GetMapping("/siagie/competencies.xlsx") @Transactional(readOnly=true)
-    public ResponseEntity<byte[]> competencyExcel(){
+    public ResponseEntity<byte[]> competencyExcel(@RequestParam String grado,@RequestParam String seccion){
+        var scope=scope(grado,seccion);
         var data=results.findAll().stream()
-            .map(r->new Object[]{r.getStudent().getDni(),r.getCompetency().getCourse().getNombre(),r.getCompetency().getNombre(),r.getPeriodo(),r.getNivel(),r.getConclusion()})
+            .filter(r->scope.studentIds().contains(r.getStudent().getId())
+                &&sameGroup(r.getCompetency().getCourse().getGrado(),r.getCompetency().getCourse().getSeccion(),scope.group()))
+            .map(r->{var s=r.getStudent();var c=r.getCompetency().getCourse();return new Object[]{s.getDni(),s.getApellidos(),s.getNombres(),c.getNombre(),r.getCompetency().getNombre(),r.getPeriodo(),r.getNivel(),r.getConclusion()};})
             .toList();
-        return excel("logros_por_competencias.xlsx","Logros",new String[]{"DNI","AREA","COMPETENCIA","PERIODO","NIVEL","CONCLUSION_DESCRIPTIVA"},data);
+        return excel(fileName("logros_por_competencias",scope.group(),"xlsx"),"Logros",new String[]{"DNI","APELLIDOS","NOMBRES","CURSO","COMPETENCIA","PERIODO","NIVEL","CONCLUSION_DESCRIPTIVA"},data);
     }
 }

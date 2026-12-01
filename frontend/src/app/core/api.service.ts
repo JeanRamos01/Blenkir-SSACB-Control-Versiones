@@ -73,9 +73,6 @@ export class ApiService{
   createCompetency(x:any){return this.http.post<any>(`${this.base}/competencies`,x);}
   competencyResults(){return this.http.get<any[]>(`${this.base}/competencies/results`);}
   saveCompetencyResult(x:any){return this.http.post<any>(`${this.base}/competencies/results`,x);}
-  downloadExport(path:'students'|'enrollments'|'competencies',format:'csv'|'xlsx'='csv'){
-    return this.http.get(`${this.base}/exports/siagie/${path}.${format}`,{responseType:'blob'});
-  }
   academicYears(){return this.http.get<any[]>(`${this.base}/academic-periods/years`);}
   createAcademicYear(x:any){return this.http.post<any>(`${this.base}/academic-periods/years`,x);}
   academicPeriods(yearId:number){return this.http.get<any[]>(`${this.base}/academic-periods/years/${yearId}`);}

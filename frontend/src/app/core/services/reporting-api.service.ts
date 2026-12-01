@@ -17,7 +17,11 @@ export class ReportingApiService {
     if(desde)p=p.set('desde',desde);if(hasta)p=p.set('hasta',hasta);
     return this.http.get<any>(`${this.base}/audit/page`,{params:p});
   }
-  downloadExport(path:'students'|'enrollments'|'competencies',format:'csv'|'xlsx'='csv'){
-    return this.http.get(`${this.base}/exports/siagie/${path}.${format}`,{responseType:'blob'});
+  exportGroups(){
+    return this.http.get<{grado:string;seccion:string}[]>(`${this.base}/exports/siagie/groups`);
+  }
+  downloadExport(path:'students'|'enrollments'|'competencies',format:'csv'|'xlsx',grado:string,seccion:string){
+    const params=new HttpParams().set('grado',grado).set('seccion',seccion);
+    return this.http.get(`${this.base}/exports/siagie/${path}.${format}`,{params,responseType:'blob'});
   }
 }

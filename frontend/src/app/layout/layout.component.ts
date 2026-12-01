@@ -27,7 +27,6 @@ import { AuthService } from '../core/auth.service';
              <summary><i class="bi bi-three-dots"></i><span>Más opciones</span><i class="bi bi-chevron-down more-options-chevron"></i></summary>
              <div class="more-options-menu">
                 <a routerLink="/academic-periods" routerLinkActive="active"><i class="bi bi-calendar-range"></i> Años y periodos</a>
-                <a routerLink="/academic-corrections" routerLinkActive="active"><i class="bi bi-pencil-square"></i> Correcciones académicas</a>
                <a routerLink="/teachers" routerLinkActive="active"><i class="bi bi-person-workspace"></i> Docentes</a>
                <a routerLink="/enrollments" routerLinkActive="active"><i class="bi bi-journal-check"></i> Matrículas</a>
                <a routerLink="/curriculum" routerLinkActive="active"><i class="bi bi-diagram-3"></i> Carga curricular</a>
@@ -75,8 +74,6 @@ import { AuthService } from '../core/auth.service';
          </ng-container>
          <ng-container *ngSwitchCase="'APODERADO'">
            <a routerLink="/guardian" routerLinkActive="active"><i class="bi bi-person-hearts"></i> Mis hijos</a>
-           <a routerLink="/guardian" routerLinkActive="active"><i class="bi bi-star"></i> Notas</a>
-           <a routerLink="/guardian" routerLinkActive="active"><i class="bi bi-calendar-check"></i> Asistencia</a>
          </ng-container>
        </ng-container>
        <a *ngIf="auth.role !== 'ADMINISTRADOR'" routerLink="/notifications" routerLinkActive="active"><i class="bi bi-megaphone"></i> Comunicados</a>
