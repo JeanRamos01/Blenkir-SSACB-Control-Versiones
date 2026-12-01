@@ -48,7 +48,7 @@ export const routes: Routes = [
       { path: 'user-management', component: UserManagementComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR'] } },
       { path: 'academic-alerts', component: AcademicAlertsComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'DOCENTE'] } },
       { path: 'teachers', component: TeachersComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR'] } },
-      { path: 'courses', component: CoursesComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'DOCENTE'] } },
+      { path: 'courses', component: CoursesComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'DOCENTE', 'SECRETARIA'] } },
       { path: 'evaluations', component: EvaluationsComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'DOCENTE'] } },
       { path: 'grades', component: GradesComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'DOCENTE'] } },
       { path: 'attendance', component: AttendanceComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'DOCENTE'] } },

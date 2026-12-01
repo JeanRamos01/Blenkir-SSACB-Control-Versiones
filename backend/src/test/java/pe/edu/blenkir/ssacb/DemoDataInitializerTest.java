@@ -7,6 +7,7 @@ import java.util.Optional;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+@SuppressWarnings("null")
 class DemoDataInitializerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final UserAccountRepository users = mock(UserAccountRepository.class);

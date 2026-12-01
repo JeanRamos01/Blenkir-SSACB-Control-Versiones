@@ -58,7 +58,8 @@ public class AcademicRiskService {
         for (Map.Entry<Course, List<Grade>> entry : gradesByCourse.entrySet()) {
             Course course = entry.getKey();
             if (course.getPeriodo() == null || course.getPeriodo().isBlank()) continue;
-            double average = entry.getValue().stream().mapToDouble(Grade::getNota).average().orElse(0);
+            double average = entry.getValue().stream()
+                    .mapToDouble(grade -> Objects.requireNonNull(grade).getNota()).average().orElse(0);
             if (average >= threshold || alerts.existsByStudent_IdAndCourse_IdAndPeriodoAndEstadoNot(
                     studentId, course.getId(), course.getPeriodo(), "RESUELTA")) continue;
 
@@ -71,7 +72,7 @@ public class AcademicRiskService {
                     .umbral(threshold)
                     .estado("PENDIENTE")
                     .build();
-            alerts.save(alert);
+            alerts.save(Objects.requireNonNull(alert));
         }
     }
 

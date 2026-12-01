@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../core/auth.service';
 
 @Component({selector:'app-login',standalone:true,imports:[CommonModule,FormsModule],template:`
@@ -26,5 +27,5 @@ import { AuthService } from '../core/auth.service';
 export class LoginComponent{
  private auth=inject(AuthService);private router=inject(Router);
  username='';password='';error='';loading=false;
- submit(){this.error='';this.loading=true;this.auth.login(this.username,this.password).subscribe({next:()=>{this.loading=false;this.router.navigate(['/dashboard']);},error:()=>{this.loading=false;this.error='Usuario o contraseña incorrectos.';}});}
+ submit(){this.error='';this.loading=true;this.auth.login(this.username,this.password).subscribe({next:()=>{this.loading=false;this.router.navigate(['/dashboard']);},error:(error:HttpErrorResponse)=>{this.loading=false;this.error=error.error?.message||'Usuario o contraseña incorrectos.';}});}
 }

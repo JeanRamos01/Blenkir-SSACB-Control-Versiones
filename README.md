@@ -12,10 +12,12 @@ Version nueva de blenkir actualizada con ramas y commits.
 ## Roles incluidos
 
 1. **Administrador**: estudiantes, docentes, cursos, apoderados, evaluación, calificaciones, asistencia y reportes.
-2. **Secretaría**: padrón/matrículas, horarios de consulta, tesorería, caja y exportaciones preparatorias; no administra usuarios ni personal.
+2. **Secretaría**: padrón/matrículas, consulta de cursos y horarios, tesorería, caja y exportaciones preparatorias; no administra usuarios ni personal.
 3. **Docente**: sus cursos, horarios, competencias, evaluaciones, calificaciones, asistencia y reportes.
 4. **Estudiante**: consulta únicamente su propia información académica y horario.
 5. **Apoderado**: consulta únicamente a estudiantes previamente vinculados y autorizados por la institución.
+
+Las cuentas de usuario inactivas no pueden iniciar sesión. Desactivar a un estudiante también invalida sus tokens de sesión ya emitidos.
 
 ## Módulos incorporados desde la referencia SIGA UC
 

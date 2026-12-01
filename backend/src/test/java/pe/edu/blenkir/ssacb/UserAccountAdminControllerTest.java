@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import java.util.Objects;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -25,7 +26,7 @@ class UserAccountAdminControllerTest {
                 .passwordHash("old-hash").build();
         when(users.findById(7L)).thenReturn(Optional.of(user));
         when(encoder.encode("NewSecurePassword123!")).thenReturn("bcrypt-hash");
-        when(users.save(user)).thenReturn(user);
+        when(users.save(Objects.requireNonNull(user))).thenReturn(user);
         when(students.findByUser_Username("student-demo")).thenReturn(Optional.empty());
         when(teachers.findByUser_Username("student-demo")).thenReturn(Optional.empty());
         when(guardians.findByUser_Username("student-demo")).thenReturn(Optional.empty());

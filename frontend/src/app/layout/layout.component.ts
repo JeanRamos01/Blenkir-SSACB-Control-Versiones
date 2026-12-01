@@ -42,6 +42,7 @@ import { AuthService } from '../core/auth.service';
          </ng-container>
          <ng-container *ngSwitchCase="'SECRETARIA'">
            <a routerLink="/enrollments" routerLinkActive="active"><i class="bi bi-journal-check"></i> Padrón / Matrículas</a>
+           <a routerLink="/courses" routerLinkActive="active"><i class="bi bi-book"></i> Cursos</a>
            <a routerLink="/schedules" routerLinkActive="active"><i class="bi bi-clock-history"></i> Horarios</a>
            <a routerLink="/treasury" routerLinkActive="active"><i class="bi bi-cash-stack"></i> Tesorería</a>
            <a routerLink="/cash" routerLinkActive="active"><i class="bi bi-wallet2"></i> Caja</a>

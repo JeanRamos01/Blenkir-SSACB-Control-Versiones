@@ -61,7 +61,7 @@ public class GuardianController {
         var existing=links.findByGuardian_IdAndStudent_IdAndAutorizadoTrue(guardianId,studentId);
         if(existing.isPresent()){
             existing.get().setParentesco(parentesco);
-            return child(links.save(existing.get()));
+            return child(links.save(Objects.requireNonNull(existing.get())));
         }
         var inactive=links.findByGuardian_IdAndStudent_Id(guardianId,studentId);
         if(inactive.isPresent()){

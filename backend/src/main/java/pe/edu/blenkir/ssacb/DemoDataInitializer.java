@@ -168,6 +168,7 @@ public class DemoDataInitializer {
                 || courses.findByCodigo(DEMO_COURSE_CODE).isPresent();
     }
 
+    @org.springframework.lang.NonNull
     private UserAccount account(String username, String displayName, Role role, String password) {
         return Objects.requireNonNull(UserAccount.builder().username(username)
                 .passwordHash(encoder.encode(password)).displayName(displayName).role(role).build());

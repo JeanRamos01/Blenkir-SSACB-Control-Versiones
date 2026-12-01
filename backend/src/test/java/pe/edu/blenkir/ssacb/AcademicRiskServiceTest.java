@@ -6,6 +6,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+@SuppressWarnings("null")
 class AcademicRiskServiceTest {
     private final StudentRepository students = mock(StudentRepository.class);
     private final EnrollmentRepository enrollments = mock(EnrollmentRepository.class);
