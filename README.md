@@ -9,6 +9,27 @@ Version nueva de blenkir actualizada con ramas y commits.
 - Base de datos: PostgreSQL.
 - Autenticación: JWT y control de acceso por roles.
 
+## Arquitectura física por dominios
+
+Backend Java: las clases se organizaron bajo `backend/src/main/java/pe/edu/blenkir/ssacb/<dominio>`.
+
+- `config`, `security`, `common`, `identity`
+- `student`, `guardian`, `staff`
+- `academic`, `year`, `period`, `course`, `enrollment`
+- `evaluation`, `grade`, `competency`, `attendance`
+- `schedule`, `calendar`, `finance`, `communication`, `reporting`
+
+Frontend Angular: las pantallas se organizaron bajo `frontend/src/app/features/<dominio>`.
+
+- `auth`, `dashboard`, `identity`, `students`, `teachers`, `guardians`
+- `courses`, `enrollment`, `evaluation`, `attendance`
+- `academic`, `schedule`, `calendar`, `finance`
+- `communication`, `reports`, `staff`
+
+Los servicios HTTP se separaron bajo `frontend/src/app/core/services/`, por ejemplo:
+`StudentApiService`, `CourseApiService`, `AcademicApiService`, `FinanceApiService`,
+`GuardianApiService`, `ReportingApiService`, `CalendarApiService` e `IdentityApiService`.
+
 ## Roles incluidos
 
 1. **Administrador**: estudiantes, docentes, cursos, apoderados, evaluación, calificaciones, asistencia y reportes.
@@ -78,9 +99,51 @@ JWT_SECRET=...
 BOOTSTRAP_ADMIN_USERNAME=admin
 BOOTSTRAP_ADMIN_PASSWORD=<clave_segura_de_al_menos_12_caracteres>
 DEMO_DATA_ENABLED=false
+FLYWAY_ENABLED=false
+FLYWAY_BASELINE_ON_MIGRATE=true
 ```
 
 Hibernate valida el esquema (`ddl-auto: validate`); no ejecuta migraciones automáticamente. La ampliación administrativa existente se describe en `database/03-modulos-administrativos-blenkir.sql`. Las alertas académicas requieren la migración aditiva `database/04-alertas-academicas.sql`, que crea solo una tabla e índices nuevos. Antes de desplegar esta versión, debe aplicarse una vez a cada base conectada a esta versión (incluida la producción existente), porque JPA valida la nueva tabla al arrancar. Para producción, requiere revisión, respaldo y autorización; nunca se ejecuta automáticamente.
+
+### Migraciones académicas de Flyway
+
+Las migraciones académicas nuevas están en `backend/src/main/resources/db/migration/`:
+
+- `V1__initial_schema.sql`: esquema completo para una instalación PostgreSQL nueva.
+- `V2__academic_years_and_periods.sql`: crea años y periodos académicos, añade relaciones aditivas y conserva las columnas históricas.
+- `V3__academic_correction_and_history.sql`: crea solicitudes de corrección e historial académico.
+- `V4__school_calendar_and_payment_reversal.sql`: crea eventos escolares y trazabilidad de reversión de pagos.
+- `V5__search_and_filter_indexes.sql`: agrega índices de búsqueda y filtrado a registros frecuentes.
+- `V6__competency_active_and_audit_reason.sql`: agrega estado activo a competencias, motivo de auditoría y tabla de revisión histórica.
+
+En una base existente:
+
+1. Realizar un respaldo de PostgreSQL y verificar el esquema actual.
+2. Aprobar el contenido de las migraciones sin ejecutar `DROP`, `TRUNCATE` ni borrados físicos.
+3. Configurar `FLYWAY_ENABLED=true` y `FLYWAY_BASELINE_ON_MIGRATE=true` solo durante el despliegue autorizado.
+4. Arrancar el backend una vez y verificar `flyway_schema_history`.
+5. Luego desactivar la escritura del proceso de migración en el despliegue normal si el operador lo requiere.
+
+La migración es aditiva para los datos históricos: las asociaciones nuevas pueden quedar nulas para registros cuyo periodo no pueda determinarse. No se inventan asociaciones ni se eliminan las columnas antiguas. En Render, configura `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `FLYWAY_ENABLED=true` y el origen CORS antes del arranque.
+
+### Prueba final local
+
+```bash
+cd backend
+mvn test
+mvn package
+
+cd ../frontend
+npm ci
+npm test
+npm run build
+```
+
+En la última verificación local: 28 pruebas backend, 1 prueba Angular Headless y ambos builds terminaron exitosamente.
+
+### Dependencias y seguridad del frontend
+
+`npm audit --omit=dev` reporta vulnerabilidades en Angular 18 que requieren evaluar una migración mayor del framework. `npm audit fix --force` propone Angular 22, lo que no se aplicó automáticamente porque rompería la versión Angular 18 conservada por el proyecto. La actualización debe realizarse como tarea separada de migración y verificarse contra todas las rutas y plantillas.
 
 ## Frontend Angular
 

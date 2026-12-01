@@ -20,15 +20,19 @@ import { AuthService } from '../core/auth.service';
            <a routerLink="/reports" routerLinkActive="active"><i class="bi bi-bar-chart"></i> Reportes</a>
            <a routerLink="/notifications" routerLinkActive="active"><i class="bi bi-megaphone"></i> Comunicados</a>
            <a routerLink="/academic-alerts" routerLinkActive="active"><i class="bi bi-exclamation-triangle"></i> Riesgo académico</a>
+           <a routerLink="/academic-corrections" routerLinkActive="active"><i class="bi bi-pencil-square"></i> Solicitudes de corrección</a>
            <a routerLink="/user-management" routerLinkActive="active"><i class="bi bi-key"></i> Usuarios y claves</a>
            <a routerLink="/staff" routerLinkActive="active"><i class="bi bi-person-badge"></i> Personal</a>
            <details class="more-options">
              <summary><i class="bi bi-three-dots"></i><span>Más opciones</span><i class="bi bi-chevron-down more-options-chevron"></i></summary>
              <div class="more-options-menu">
+                <a routerLink="/academic-periods" routerLinkActive="active"><i class="bi bi-calendar-range"></i> Años y periodos</a>
+                <a routerLink="/academic-corrections" routerLinkActive="active"><i class="bi bi-pencil-square"></i> Correcciones académicas</a>
                <a routerLink="/teachers" routerLinkActive="active"><i class="bi bi-person-workspace"></i> Docentes</a>
                <a routerLink="/enrollments" routerLinkActive="active"><i class="bi bi-journal-check"></i> Matrículas</a>
                <a routerLink="/curriculum" routerLinkActive="active"><i class="bi bi-diagram-3"></i> Carga curricular</a>
                <a routerLink="/schedules" routerLinkActive="active"><i class="bi bi-clock-history"></i> Horarios</a>
+               <a routerLink="/calendar" routerLinkActive="active"><i class="bi bi-calendar3"></i> Calendario escolar</a>
                <a routerLink="/guardians" routerLinkActive="active"><i class="bi bi-person-hearts"></i> Apoderados</a>
                <a routerLink="/grades" routerLinkActive="active"><i class="bi bi-star"></i> Calificaciones</a>
                <a routerLink="/competencies" routerLinkActive="active"><i class="bi bi-award"></i> Competencias</a>
@@ -44,6 +48,7 @@ import { AuthService } from '../core/auth.service';
            <a routerLink="/enrollments" routerLinkActive="active"><i class="bi bi-journal-check"></i> Padrón / Matrículas</a>
            <a routerLink="/courses" routerLinkActive="active"><i class="bi bi-book"></i> Cursos</a>
            <a routerLink="/schedules" routerLinkActive="active"><i class="bi bi-clock-history"></i> Horarios</a>
+           <a routerLink="/calendar" routerLinkActive="active"><i class="bi bi-calendar3"></i> Calendario escolar</a>
            <a routerLink="/treasury" routerLinkActive="active"><i class="bi bi-cash-stack"></i> Tesorería</a>
            <a routerLink="/cash" routerLinkActive="active"><i class="bi bi-wallet2"></i> Caja</a>
            <a routerLink="/siagie" routerLinkActive="active"><i class="bi bi-file-earmark-arrow-down"></i> SIAGIE / CSV</a>
@@ -51,6 +56,7 @@ import { AuthService } from '../core/auth.service';
          <ng-container *ngSwitchCase="'DOCENTE'">
            <a routerLink="/courses" routerLinkActive="active"><i class="bi bi-book"></i> Mis cursos</a>
            <a routerLink="/schedules" routerLinkActive="active"><i class="bi bi-clock-history"></i> Mi horario</a>
+           <a routerLink="/calendar" routerLinkActive="active"><i class="bi bi-calendar3"></i> Calendario escolar</a>
            <a routerLink="/attendance" routerLinkActive="active"><i class="bi bi-calendar-check"></i> Asistencia</a>
            <a routerLink="/evaluations" routerLinkActive="active"><i class="bi bi-clipboard2-check"></i> Evaluaciones</a>
            <a routerLink="/grades" routerLinkActive="active"><i class="bi bi-star"></i> Calificaciones</a>
@@ -65,6 +71,7 @@ import { AuthService } from '../core/auth.service';
            <a routerLink="/student/grades" routerLinkActive="active"><i class="bi bi-star"></i> Mis calificaciones</a>
            <a routerLink="/student/attendance" routerLinkActive="active"><i class="bi bi-calendar-check"></i> Mi asistencia</a>
            <a routerLink="/schedules" routerLinkActive="active"><i class="bi bi-clock-history"></i> Mi horario</a>
+           <a routerLink="/calendar" routerLinkActive="active"><i class="bi bi-calendar3"></i> Calendario escolar</a>
          </ng-container>
          <ng-container *ngSwitchCase="'APODERADO'">
            <a routerLink="/guardian" routerLinkActive="active"><i class="bi bi-person-hearts"></i> Mis hijos</a>
@@ -74,7 +81,7 @@ import { AuthService } from '../core/auth.service';
        </ng-container>
        <a *ngIf="auth.role !== 'ADMINISTRADOR'" routerLink="/notifications" routerLinkActive="active"><i class="bi bi-megaphone"></i> Comunicados</a>
      </nav>
-     <div class="school-box"><i class="bi bi-building"></i><div><b>Colegio Blenkir</b><small>Año Escolar 2026</small></div></div>
+     <div class="school-box"><i class="bi bi-building"></i><div><b>Colegio Blenkir</b><small>Gestión académica</small></div></div>
    </aside>
    <section class="main-area">
      <header class="topbar">
