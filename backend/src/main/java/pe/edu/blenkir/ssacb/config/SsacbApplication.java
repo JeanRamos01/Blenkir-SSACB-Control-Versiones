@@ -23,9 +23,13 @@ import pe.edu.blenkir.ssacb.reporting.*;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = "pe.edu.blenkir.ssacb")
+@EntityScan(basePackages = "pe.edu.blenkir.ssacb")
+@EnableJpaRepositories(basePackages = "pe.edu.blenkir.ssacb")
 @EnableScheduling
 public class SsacbApplication {
     public static void main(String[] args) {

@@ -57,10 +57,6 @@ SELECT 'COURSE', c.id, c.periodo,
 FROM cursos c
 WHERE c.academic_year_id IS NULL
   AND c.periodo IS NOT NULL
-  AND NOT EXISTS (
-      SELECT 1 FROM academic_years y
-      WHERE y.year = NULLIF(regexp_replace(c.periodo,'^([^0-9]*)([0-9]{4}).*$','\\2'),'')::integer
-  )
 ON CONFLICT(entity_type,entity_id) DO NOTHING;
 
 INSERT INTO academic_migration_review(entity_type,entity_id,legacy_value,reason)

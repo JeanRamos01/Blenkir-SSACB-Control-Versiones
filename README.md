@@ -126,6 +126,16 @@ En una base existente:
 
 La migración es aditiva para los datos históricos: las asociaciones nuevas pueden quedar nulas para registros cuyo periodo no pueda determinarse. No se inventan asociaciones ni se eliminan las columnas antiguas. En Render, configura `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `FLYWAY_ENABLED=true` y el origen CORS antes del arranque.
 
+Si una migración falló previamente y Flyway conserva una entrada fallida o el checksum antiguo, realiza un despliegue controlado con:
+
+```text
+FLYWAY_REPAIR_ON_MIGRATE=true
+```
+
+Usa esta opción únicamente durante el reintento autorizado. Después de confirmar `flyway_schema_history.success=true` para las migraciones aplicadas, vuelve a configurarla como `false`.
+
+La corrección de `V2__academic_years_and_periods.sql` elimina la extracción automática de año con texto libre y conserva esos registros históricos en `academic_migration_review` para revisión humana. No asigna relaciones académicas inventadas.
+
 ### Prueba final local
 
 ```bash
