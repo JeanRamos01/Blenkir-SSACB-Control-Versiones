@@ -42,3 +42,9 @@ app:
     expiration-ms: ${JWT_EXPIRATION_MS:28800000}
   cors:
     allowed-origin: ${FRONTEND_ORIGIN:http://localhost:4200}
+    
+logging:
+  level:
+    root: INFO
+    pe.edu.blenkir.ssacb: INFO
+    org.springframework.security: WARN
