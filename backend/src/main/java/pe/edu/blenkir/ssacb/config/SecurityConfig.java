@@ -36,6 +36,9 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.*;
 
 import java.util.List;
+import java.util.Map;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletResponse;
 
 @Configuration
 @EnableMethodSecurity
@@ -60,6 +63,21 @@ public class SecurityConfig {
             .cors(cors->cors.configurationSource(corsSource()))
             .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authenticationProvider(provider)
+            .exceptionHandling(ex->ex
+                .authenticationEntryPoint((request,response,exception) -> {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json");
+                    response.setCharacterEncoding("UTF-8");
+                    new ObjectMapper().writeValue(response.getWriter(),
+                            Map.of("message","Debes iniciar sesión con un token válido."));
+                })
+                .accessDeniedHandler((request,response,exception) -> {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json");
+                    response.setCharacterEncoding("UTF-8");
+                    new ObjectMapper().writeValue(response.getWriter(),
+                            Map.of("message","No tienes permisos para realizar esta operación."));
+                }))
             .authorizeHttpRequests(a->a
                 .requestMatchers("/api/auth/**","/actuator/health").permitAll()
                 .anyRequest().authenticated())
