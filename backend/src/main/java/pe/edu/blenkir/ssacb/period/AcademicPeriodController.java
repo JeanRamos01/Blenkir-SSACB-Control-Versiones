@@ -69,6 +69,8 @@ public class AcademicPeriodController {
     public record RankingMethodInput(@NotNull AcademicYear.RankingMethod method) {}
     public record AcademicYearSummary(Long id,Integer year,String educationLevel,LocalDate startDate,
                                       LocalDate endDate,String status,String rankingMethod) {}
+    public record AcademicPeriodSummary(Long id,Integer number,String name,LocalDate startDate,
+                                        LocalDate endDate,String status) {}
 
     @GetMapping("/years")
     public List<AcademicYearSummary> years() {
@@ -109,11 +111,14 @@ public class AcademicPeriodController {
     }
 
     @GetMapping("/years/{yearId}")
-    public List<AcademicPeriod> periods(@PathVariable Long yearId) {
+    public List<AcademicPeriodSummary> periods(@PathVariable Long yearId) {
         if (years.findById(Objects.requireNonNull(yearId)).isEmpty()) {
             throw new IllegalArgumentException("Año escolar no encontrado.");
         }
-        return service.periods(yearId);
+        return service.periods(yearId).stream()
+                .map(period -> new AcademicPeriodSummary(period.getId(),period.getNumber(),period.getName(),
+                        period.getStartDate(),period.getEndDate(),period.getStatus().name()))
+                .toList();
     }
 
     @PutMapping("/{periodId}")
