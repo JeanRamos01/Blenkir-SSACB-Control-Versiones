@@ -103,6 +103,11 @@ public class AcademicPeriodController {
                 year.getStartDate(),year.getEndDate(),year.getStatus().name(),year.getRankingMethod().name());
     }
 
+    private static AcademicPeriodSummary periodSummary(AcademicPeriod period) {
+        return new AcademicPeriodSummary(period.getId(),period.getNumber(),period.getName(),
+                period.getStartDate(),period.getEndDate(),period.getStatus().name());
+    }
+
     @PostMapping("/years/{targetYearId}/copy-structure")
     public AcademicYearStructureService.CopyResult copyStructure(@PathVariable Long targetYearId,
             @Valid @RequestBody CopyStructure request,Authentication authentication) {
@@ -116,35 +121,35 @@ public class AcademicPeriodController {
             throw new IllegalArgumentException("Año escolar no encontrado.");
         }
         return service.periods(yearId).stream()
-                .map(period -> new AcademicPeriodSummary(period.getId(),period.getNumber(),period.getName(),
-                        period.getStartDate(),period.getEndDate(),period.getStatus().name()))
+                .map(AcademicPeriodController::periodSummary)
                 .toList();
     }
 
     @PutMapping("/{periodId}")
-    public AcademicPeriod configure(@PathVariable Long periodId,
-                                    @Valid @RequestBody ConfigurePeriod request,
-                                    Authentication authentication) {
-        return service.configurePeriod(periodId,request.startDate(),request.endDate(),authentication.getName());
+    public AcademicPeriodSummary configure(@PathVariable Long periodId,
+                                           @Valid @RequestBody ConfigurePeriod request,
+                                           Authentication authentication) {
+        return periodSummary(service.configurePeriod(periodId,request.startDate(),request.endDate(),
+                authentication.getName()));
     }
 
     @PostMapping("/{periodId}/open")
-    public AcademicPeriod open(@PathVariable Long periodId, Authentication authentication) {
-        return service.openPeriod(periodId,authentication.getName());
+    public AcademicPeriodSummary open(@PathVariable Long periodId, Authentication authentication) {
+        return periodSummary(service.openPeriod(periodId,authentication.getName()));
     }
 
     @PostMapping("/{periodId}/close")
-    public AcademicPeriod close(@PathVariable Long periodId,
-                                @Valid @RequestBody ClosePeriod request,
-                                Authentication authentication) {
-        return workflow.close(periodId,authentication.getName(),request.reason());
+    public AcademicPeriodSummary close(@PathVariable Long periodId,
+                                       @Valid @RequestBody ClosePeriod request,
+                                       Authentication authentication) {
+        return periodSummary(workflow.close(periodId,authentication.getName(),request.reason()));
     }
 
     @PostMapping("/{periodId}/reopen")
-    public AcademicPeriod reopen(@PathVariable Long periodId,
-                                 @Valid @RequestBody ReopenPeriod request,
-                                 Authentication authentication) {
-        return workflow.reopen(periodId,authentication.getName(),request.reason());
+    public AcademicPeriodSummary reopen(@PathVariable Long periodId,
+                                        @Valid @RequestBody ReopenPeriod request,
+                                        Authentication authentication) {
+        return periodSummary(workflow.reopen(periodId,authentication.getName(),request.reason()));
     }
 
     @GetMapping("/{periodId}/readiness")

@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/school-incidents")
-@PreAuthorize("hasAnyRole('ADMINISTRADOR','DOCENTE')")
+@PreAuthorize("hasRole('ADMINISTRADOR')")
 public class SchoolIncidentController {
     private static final ZoneId LIMA=ZoneId.of("America/Lima");
     private final SchoolIncidentRepository incidents;private final StudentRepository students;

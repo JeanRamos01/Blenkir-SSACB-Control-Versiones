@@ -78,7 +78,7 @@ export const routes: Routes = [
       { path: 'treasury', component: TreasuryComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'SECRETARIA'] } },
       { path: 'cash', component: CashComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'SECRETARIA'] } },
       { path: 'notifications', component: NotificationsComponent },
-      { path: 'institutional', component: InstitutionalManagementComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'SECRETARIA', 'DOCENTE'] } },
+      { path: 'institutional', component: InstitutionalManagementComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'SECRETARIA'] } },
       { path: 'audit', component: AuditComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR'] } },
       { path: 'siagie', component: SiagieComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'SECRETARIA'] } },
       { path: 'competencies', component: CompetenciesComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'DOCENTE'] } },

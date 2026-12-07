@@ -89,7 +89,7 @@ public class SecurityConfig {
         var c=new CorsConfiguration();
         c.setAllowedOrigins(List.of(allowedOrigin));
         c.setAllowedMethods(List.of("GET","POST","PUT","PATCH","DELETE","OPTIONS"));
-        c.setAllowedHeaders(List.of("Authorization","Content-Type"));
+        c.setAllowedHeaders(List.of("Authorization","Content-Type","Idempotency-Key"));
         c.setAllowCredentials(true);
         var s=new UrlBasedCorsConfigurationSource(); s.registerCorsConfiguration("/**",c); return s;
     }
