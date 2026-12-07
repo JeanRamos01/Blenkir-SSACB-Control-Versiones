@@ -39,6 +39,6 @@ export class StudentsComponent implements OnInit {
   normalize(x:string){return (x||'').toLowerCase().trim().replace(/\s+/g,' ');}
   edit(x:any){this.form={...x,password:''};this.show=true;}
   save(){const req=this.form.id?this.api.updateStudent(this.form.id,this.form):this.api.addStudent(this.form);req.subscribe({next:()=>{this.success('Estudiante guardado.');this.form=this.empty();this.show=false;this.load();},error:e=>this.fail(e)});}
-  toggle(x:any){this.api.studentStatus(x.id,!x.activo).subscribe({next:()=>this.load(),error:e=>this.fail(e)});}
+  toggle(x:any){this.api.studentStatus(x.id,!x.activo,x.version).subscribe({next:()=>this.load(),error:e=>{this.fail(e);if(e.status===409)this.load();}});}
   success(m:string){this.message=m;this.error=false;}fail(e:any){this.message=e?.error?.message||'No se pudo completar la operación.';this.error=true;}
 }

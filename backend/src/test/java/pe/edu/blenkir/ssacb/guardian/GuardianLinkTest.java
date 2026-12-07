@@ -20,6 +20,7 @@ import pe.edu.blenkir.ssacb.calendar.*;
 import pe.edu.blenkir.ssacb.finance.*;
 import pe.edu.blenkir.ssacb.communication.*;
 import pe.edu.blenkir.ssacb.reporting.*;
+import pe.edu.blenkir.ssacb.institutional.SchoolInstitutionConfigRepository;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -41,8 +42,10 @@ class GuardianLinkTest {
     private final EnrollmentRepository enrollments=mock(EnrollmentRepository.class);
     private final DniUniquenessService dni=mock(DniUniquenessService.class);
     private final AcademicRiskService risk=mock(AcademicRiskService.class);
+    private final AuditService audit=mock(AuditService.class);
+    private final SchoolInstitutionConfigRepository institutionConfigs=mock(SchoolInstitutionConfigRepository.class);
     private final GuardianController controller=new GuardianController(
-            guardians,links,students,users,encoder,grades,attendances,enrollments,dni,risk);
+            guardians,links,students,users,encoder,grades,attendances,enrollments,dni,risk,audit,institutionConfigs);
 
     @Test
     void reactivatesExistingUnauthorizedLinkInsteadOfDuplicatingIt(){

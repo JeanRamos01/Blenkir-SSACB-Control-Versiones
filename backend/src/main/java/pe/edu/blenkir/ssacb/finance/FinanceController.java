@@ -26,6 +26,7 @@ import jakarta.validation.constraints.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
+import pe.edu.blenkir.ssacb.common.ConflictException;
 import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.time.*;
@@ -81,8 +82,10 @@ public class FinanceController {
                 .orElseThrow(()->new IllegalArgumentException("Concepto no encontrado"));
         if(concepts.findAll().stream().anyMatch(c->!Objects.equals(c.getId(),id)&&c.getNombre().equalsIgnoreCase(r.nombre().trim())))
             throw new IllegalArgumentException("Ya existe un concepto con ese nombre");
+        var before=Map.of("nombre",concept.getNombre(),"importe",concept.getImporte());
         concept.setNombre(r.nombre().trim());concept.setImporte(r.importe());
-        audit.log(auth.getName(),"ACTUALIZAR","CONCEPTO_COBRO",id);
+        audit.logChange(auth.getName(),"ACTUALIZAR","CONCEPTO_COBRO",id,before,
+                Map.of("nombre",concept.getNombre(),"importe",concept.getImporte()),null,auth.getName());
         return dto(concepts.save(concept));
     }
 
@@ -90,12 +93,20 @@ public class FinanceController {
     public ConceptDto conceptStatus(@PathVariable Long id,@RequestParam boolean active,Authentication auth){
         var concept=concepts.findById(Objects.requireNonNull(id))
                 .orElseThrow(()->new IllegalArgumentException("Concepto no encontrado"));
-        concept.setActivo(active);audit.log(auth.getName(),active?"ACTIVAR":"DESACTIVAR","CONCEPTO_COBRO",id);
+        boolean previous=concept.isActivo();
+        concept.setActivo(active);
+        audit.logChange(auth.getName(),active?"ACTIVAR":"DESACTIVAR","CONCEPTO_COBRO",id,
+                Map.of("activo",previous),Map.of("activo",active),null,auth.getName());
         return dto(concepts.save(concept));
     }
 
-    @GetMapping("/charges") @Transactional(readOnly=true)
-    public List<ChargeDto> charges(){return charges.findAll().stream().map(FinanceController::dto).toList();}
+    @GetMapping("/charges") @Transactional
+    public List<ChargeDto> charges(Authentication authentication){
+        var result=charges.findAll().stream().map(FinanceController::dto).toList();
+        audit.logChange(authentication.getName(),"CONSULTAR_CUENTAS","CUENTA_COBRO","LISTA",null,
+                Map.of("registros",result.size()),null,null);
+        return result;
+    }
 
     @PostMapping("/charges") @Transactional
     public ChargeDto createCharge(@Valid @RequestBody ChargeInput r,Authentication auth){
@@ -110,26 +121,59 @@ public class FinanceController {
         var charge=charges.save(Objects.requireNonNull(StudentCharge.builder().student(s).concept(c)
             .importe(c.getImporte()).pagado(BigDecimal.ZERO).periodo(r.periodo())
             .vencimiento(r.vencimiento()).build()));
-        audit.log(auth.getName(),"CREAR","CUENTA_COBRO",charge.getId());return dto(charge);
+        audit.logChange(auth.getName(),"CREAR","CUENTA_COBRO",charge.getId(),null,
+                Map.of("estudianteId",s.getId(),"conceptoId",c.getId(),"importe",charge.getImporte(),
+                        "pagado",charge.getPagado(),"periodo",charge.getPeriodo()),null,auth.getName());
+        return dto(charge);
     }
 
-    @GetMapping("/payments") @Transactional(readOnly=true)
-    public List<PaymentDto> payments(){return payments.findAll().stream().map(FinanceController::dto).toList();}
+    @GetMapping("/payments") @Transactional
+    public List<PaymentDto> payments(Authentication authentication){
+        var result=payments.findAll().stream().map(FinanceController::dto).toList();
+        audit.logChange(authentication.getName(),"CONSULTAR_PAGOS","PAGO","LISTA",null,
+                Map.of("registros",result.size()),null,null);
+        return result;
+    }
 
     @PostMapping("/payments") @Transactional
-    public PaymentDto pay(@Valid @RequestBody PaymentInput r,Authentication auth){
+    public PaymentDto pay(@RequestHeader("Idempotency-Key") String idempotencyKey,
+                          @Valid @RequestBody PaymentInput r,Authentication auth){
+        if(idempotencyKey==null||idempotencyKey.isBlank()||idempotencyKey.length()>80)
+            throw new IllegalArgumentException("La clave de idempotencia es obligatoria y no debe superar 80 caracteres.");
+        PaymentDto replay=findPaymentReplay(idempotencyKey,r,auth);
+        if(replay!=null)return replay;
         var charge=charges.lockById(r.cuentaId()).orElseThrow(()->new IllegalArgumentException("Cuenta no encontrada"));
+        replay=findPaymentReplay(idempotencyKey,r,auth);
+        if(replay!=null)return replay;
         var amount=r.importe().setScale(2,java.math.RoundingMode.UNNECESSARY);
         if(amount.compareTo(charge.getImporte().subtract(charge.getPagado()))>0)throw new IllegalArgumentException("El pago supera el saldo pendiente");
         if(!Set.of("EFECTIVO","TRANSFERENCIA","TARJETA","YAPE","PLIN").contains(r.medio()))throw new IllegalArgumentException("Medio de pago inválido");
+        var previousPaid=charge.getPagado();
         charge.setPagado(charge.getPagado().add(amount));charges.save(charge);
         var payment=payments.save(Objects.requireNonNull(StudentPayment.builder().charge(charge)
              .importe(amount).medio(r.medio()).referencia(r.referencia()).registradoPor(auth.getName())
-             .fecha(LocalDateTime.now()).build()));
+             .fecha(LocalDateTime.now()).idempotencyKey(idempotencyKey).build()));
         cash.save(Objects.requireNonNull(CashEntry.builder().fecha(payment.getFecha()).tipo("INGRESO")
              .concepto("Cobro "+charge.getConcept().getNombre()).importe(amount).usuario(auth.getName())
              .payment(payment).build()));
-        audit.log(auth.getName(),"REGISTRAR_PAGO","PAGO",payment.getId());return dto(payment);
+        audit.logChange(auth.getName(),"REGISTRAR_PAGO","PAGO",payment.getId(),
+                Map.of("cuentaId",charge.getId(),"pagado",previousPaid),
+                Map.of("cuentaId",charge.getId(),"importe",payment.getImporte(),
+                        "pagado",charge.getPagado(),"movimientoCaja","INGRESO"),null,auth.getName());
+        return dto(payment);
+    }
+
+    private PaymentDto findPaymentReplay(String idempotencyKey,PaymentInput request,Authentication auth){
+        return payments.findByIdempotencyKey(idempotencyKey).map(existing->{
+            boolean sameOperation=existing.getRegistradoPor().equals(auth.getName())
+                    &&Objects.equals(existing.getCharge().getId(),request.cuentaId())
+                    &&existing.getImporte().compareTo(request.importe())==0
+                    &&existing.getMedio().equals(request.medio())
+                    &&Objects.equals(existing.getReferencia(),request.referencia());
+            if(!sameOperation)
+                throw new ConflictException("La clave de idempotencia ya se utilizó para otra operación.");
+            return dto(existing);
+        }).orElse(null);
     }
 
     @PostMapping("/payments/{id}/reverse")
@@ -144,6 +188,7 @@ public class FinanceController {
             throw new IllegalArgumentException("El pago ya fue revertido.");
         var charge=charges.lockById(payment.getCharge().getId())
                 .orElseThrow(()->new IllegalArgumentException("Cuenta no encontrada."));
+        var previousPaid=charge.getPagado();
         charge.setPagado(charge.getPagado().subtract(payment.getImporte()));
         if(charge.getPagado().signum()<0)
             throw new IllegalStateException("Reversión inconsistente con el saldo.");
@@ -158,17 +203,24 @@ public class FinanceController {
                 .concepto("Reversión cobro "+charge.getConcept().getNombre())
                 .importe(payment.getImporte()).usuario(auth.getName())
                 .payment(payment).build()));
-        audit.log(auth.getName(),"REVERSAR_PAGO","PAGO",payment.getId());
+        audit.logChange(auth.getName(),"REVERSAR_PAGO","PAGO",payment.getId(),
+                Map.of("cuentaId",charge.getId(),"pagado",previousPaid,"reversed",false),
+                Map.of("cuentaId",charge.getId(),"importeRevertido",payment.getImporte(),
+                        "pagado",charge.getPagado(),"reversed",true),
+                request.reason().trim(),auth.getName());
         return dto(payment);
     }
 
-    @GetMapping("/cash") @Transactional(readOnly=true)
-    public CashSummary cash(){
+    @GetMapping("/cash") @Transactional
+    public CashSummary cash(Authentication authentication){
         var all=cash.findAll();var income=BigDecimal.ZERO;var expense=BigDecimal.ZERO;
         for(var c:all){if(c.getTipo().equals("INGRESO"))income=income.add(c.getImporte());else expense=expense.add(c.getImporte());}
-        return new CashSummary(income,expense,income.subtract(expense),all.stream()
+        var result=new CashSummary(income,expense,income.subtract(expense),all.stream()
                 .sorted(Comparator.comparing((CashEntry entry)->Objects.requireNonNull(entry).getFecha()).reversed())
                 .map(FinanceController::dto).toList());
+        audit.logChange(authentication.getName(),"CONSULTAR_CAJA","CAJA","RESUMEN",null,
+                Map.of("registros",all.size()),null,null);
+        return result;
     }
 
     @PostMapping("/cash") @PreAuthorize("hasRole('ADMINISTRADOR')") @Transactional

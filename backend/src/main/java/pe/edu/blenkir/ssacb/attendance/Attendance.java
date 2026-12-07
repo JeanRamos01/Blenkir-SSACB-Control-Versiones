@@ -36,4 +36,6 @@ public class Attendance {
     @Column(nullable=false) private LocalDate fecha;
     @Enumerated(EnumType.STRING) @Column(nullable=false, length=20) private Estado estado;
     @Column(length=240) private String observacion;
+    @Column(name="justification_reference",length=500) private String justificationReference;
+    @Column(name="early_departure_time") private java.time.LocalTime earlyDepartureTime;
 }

@@ -29,15 +29,18 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/academic/corrections")
 public class AcademicCorrectionController {
     private final AcademicCorrectionService service;
+    private final AuditService audit;
 
-    public AcademicCorrectionController(AcademicCorrectionService service) {
+    public AcademicCorrectionController(AcademicCorrectionService service,AuditService audit) {
         this.service = service;
+        this.audit=audit;
     }
 
     public record NumericRequest(@NotNull Long gradeId,
@@ -79,18 +82,30 @@ public class AcademicCorrectionController {
 
     @PostMapping("/{requestId}/approve")
     @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @Transactional
     public AcademicCorrectionRequest approve(@PathVariable Long requestId,
                                              @RequestBody(required=false) ReviewRequest request,
                                              Authentication authentication) {
-        return service.approve(requestId, request == null ? null : request.response(), authentication.getName());
+        var reviewed=service.approve(requestId,request==null?null:request.response(),authentication.getName());
+        String module=reviewed.getRecordType()==AcademicCorrectionRequest.RecordType.NUMERIC
+                ?"CALIFICACION":"COMPETENCIA_RESULTADO";
+        audit.logChange(authentication.getName(),"APROBAR_CORRECCION",module,reviewed.getRecordId(),
+                java.util.Map.of("valor",reviewed.getPreviousValue()),
+                java.util.Map.of("valor",reviewed.getProposedValue()),reviewed.getReason(),authentication.getName());
+        return reviewed;
     }
 
     @PostMapping("/{requestId}/reject")
     @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @Transactional
     public AcademicCorrectionRequest reject(@PathVariable Long requestId,
                                             @RequestBody(required=false) ReviewRequest request,
                                             Authentication authentication) {
-        return service.reject(requestId, request == null ? null : request.response(), authentication.getName());
+        var reviewed=service.reject(requestId,request==null?null:request.response(),authentication.getName());
+        audit.logChange(authentication.getName(),"RECHAZAR_CORRECCION","SOLICITUD_CORRECCION",reviewed.getId(),
+                java.util.Map.of("estado","PENDING"),java.util.Map.of("estado","REJECTED"),
+                request==null?null:request.response(),authentication.getName());
+        return reviewed;
     }
 
     @GetMapping("/history")

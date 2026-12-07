@@ -59,7 +59,8 @@ class UserAccountAdminControllerTest {
         assertEquals("bcrypt-hash", user.getPasswordHash());
         assertEquals("student-demo", result.username());
         assertFalse(result.toString().contains("NewSecurePassword123!"));
-        verify(audit).log("admin", "RESTABLECER_PASSWORD", "USUARIO", 7L);
+        verify(audit).logChange("admin","RESTABLECER_PASSWORD","USUARIO",7L,null,
+                java.util.Map.of("credencialActualizada",true),null,"admin");
     }
 
     @Test

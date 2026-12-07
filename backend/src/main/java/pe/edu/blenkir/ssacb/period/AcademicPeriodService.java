@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
@@ -38,25 +39,37 @@ public class AcademicPeriodService {
 
     private final AcademicYearRepository years;
     private final AcademicPeriodRepository periods;
+    private final AuditService audit;
     private final Clock clock;
 
-    public AcademicPeriodService(AcademicYearRepository years, AcademicPeriodRepository periods) {
+    public AcademicPeriodService(AcademicYearRepository years,AcademicPeriodRepository periods,AuditService audit) {
         this.years = years;
         this.periods = periods;
+        this.audit=audit;
         this.clock = Clock.system(LIMA);
     }
 
     @Transactional
     public AcademicYear createYear(Integer year, LocalDate startDate, LocalDate endDate) {
+        return createYear(year,startDate,endDate,null,4);
+    }
+
+    @Transactional
+    public AcademicYear createYear(Integer year, LocalDate startDate, LocalDate endDate,
+                                   String educationLevel,Integer periodCount) {
+        int configuredPeriods=periodCount==null?4:periodCount;
         if (year == null || startDate == null || endDate == null || endDate.isBefore(startDate)) {
             throw new IllegalArgumentException("Fechas o año escolar inválidos.");
         }
+        if(configuredPeriods<1||configuredPeriods>12)
+            throw new IllegalArgumentException("La cantidad de periodos debe estar entre 1 y 12.");
         if (years.findByYear(year).isPresent()) {
             throw new IllegalArgumentException("El año escolar ya existe.");
         }
 
         AcademicYear academicYear = AcademicYear.builder()
                 .year(year)
+                .educationLevel(educationLevel==null||educationLevel.isBlank()?null:educationLevel.trim())
                 .startDate(startDate)
                 .endDate(endDate)
                 .status(AcademicYear.Status.PLANNING)
@@ -64,13 +77,13 @@ public class AcademicPeriodService {
         academicYear = Objects.requireNonNull(years.save(academicYear));
 
         long totalDays = java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate) + 1;
-        for (int number = 1; number <= 4; number++) {
-            long segmentStart = (totalDays * (number - 1)) / 4;
-            long segmentEnd = (totalDays * number) / 4 - 1;
+        for (int number = 1; number <= configuredPeriods; number++) {
+            long segmentStart = (totalDays * (number - 1)) / configuredPeriods;
+            long segmentEnd = (totalDays * number) / configuredPeriods - 1;
             LocalDate periodStart = startDate.plusDays(segmentStart);
-            LocalDate periodEnd = number == 4 ? endDate : startDate.plusDays(segmentEnd);
+            LocalDate periodEnd = number == configuredPeriods ? endDate : startDate.plusDays(segmentEnd);
             if (periodEnd.isBefore(periodStart)) {
-                throw new IllegalArgumentException("Las fechas del año no permiten cuatro periodos.");
+                throw new IllegalArgumentException("Las fechas del año no permiten la cantidad de periodos configurada.");
             }
             AcademicPeriod period = Objects.requireNonNull(AcademicPeriod.builder()
                     .academicYear(academicYear)
@@ -86,81 +99,43 @@ public class AcademicPeriodService {
     }
 
     @Transactional
-    public AcademicPeriod configurePeriod(Long periodId, LocalDate startDate, LocalDate endDate) {
+    public AcademicPeriod configurePeriod(Long periodId,LocalDate startDate,LocalDate endDate,String username) {
         AcademicPeriod period = periods.findByIdForUpdate(Objects.requireNonNull(periodId))
                 .orElseThrow(() -> new IllegalArgumentException("Periodo académico no encontrado."));
         validatePeriodDates(period, startDate, endDate);
+        var before=Map.of("inicio",period.getStartDate(),"fin",period.getEndDate());
         period.setStartDate(startDate);
         period.setEndDate(endDate);
-        return periods.save(period);
+        var saved=periods.save(period);
+        audit.logChange(username,"CONFIGURAR_PERIODO","PERIODO_ACADEMICO",periodId,before,
+                Map.of("inicio",saved.getStartDate(),"fin",saved.getEndDate()),null,username);
+        return saved;
     }
 
     @Transactional
     public AcademicPeriod openPeriod(Long periodId, String username) {
         AcademicPeriod period = periods.findByIdForUpdate(Objects.requireNonNull(periodId))
                 .orElseThrow(() -> new IllegalArgumentException("Periodo académico no encontrado."));
+        var previousStatus=period.getStatus();
+        if(previousStatus!=AcademicPeriod.Status.SCHEDULED)
+            throw new IllegalArgumentException("Solo se puede abrir un periodo programado; use la reapertura autorizada si ya fue cerrado.");
         if (!LocalDate.now(clock).isBefore(period.getStartDate()) && !LocalDate.now(clock).isAfter(period.getEndDate())) {
             period.setStatus(AcademicPeriod.Status.OPEN);
+            period.setReopenedForCorrection(false);
             if (period.getAcademicYear().getStatus() == AcademicYear.Status.PLANNING) {
                 period.getAcademicYear().setStatus(AcademicYear.Status.ACTIVE);
                 years.save(Objects.requireNonNull(period.getAcademicYear()));
             }
-            return Objects.requireNonNull(periods.save(period));
+            var opened=Objects.requireNonNull(periods.save(period));
+            audit.logChange(username,"ABRIR_PERIODO","PERIODO_ACADEMICO",periodId,
+                    Map.of("estado",previousStatus.name()),Map.of("estado",opened.getStatus().name()),null,username);
+            return opened;
         }
         throw new IllegalArgumentException("El periodo no corresponde a la fecha actual.");
     }
 
-    @Transactional
-    public AcademicPeriod closePeriod(Long periodId, String username, String reason) {
-        AcademicPeriod period = periods.findByIdForUpdate(Objects.requireNonNull(periodId))
-                .orElseThrow(() -> new IllegalArgumentException("Periodo académico no encontrado."));
-        if (reason == null || reason.isBlank()) {
-            throw new IllegalArgumentException("El cierre anticipado requiere una justificación.");
-        }
-        period.setStatus(AcademicPeriod.Status.CLOSED);
-        period.setClosedAt(LocalDateTime.now(clock));
-        period.setClosedBy(username);
-        return periods.save(period);
-    }
-
-    @Transactional
-    public int closeExpiredPeriods() {
-        LocalDate today = LocalDate.now(clock);
-        int closed = 0;
-        for (AcademicPeriod period : periods.findByStatusAndEndDateLessThan(AcademicPeriod.Status.OPEN, today)) {
-            period.setStatus(AcademicPeriod.Status.CLOSED);
-            period.setClosedAt(LocalDateTime.now(clock));
-            period.setClosedBy("SYSTEM");
-            periods.save(period);
-            closed++;
-        }
-        return closed;
-    }
-
-    @Transactional
-    public AcademicPeriod reopenPeriod(Long periodId, String username, String reason) {
-        if (reason == null || reason.isBlank()) {
-            throw new IllegalArgumentException("La reapertura requiere un motivo obligatorio.");
-        }
-        AcademicPeriod period = periods.findByIdForUpdate(Objects.requireNonNull(periodId))
-                .orElseThrow(() -> new IllegalArgumentException("Periodo académico no encontrado."));
-        if (period.getStatus() != AcademicPeriod.Status.CLOSED) {
-            throw new IllegalArgumentException("Solo puede reabrirse un periodo cerrado.");
-        }
-        period.setStatus(AcademicPeriod.Status.OPEN);
-        period.setClosedAt(null);
-        period.setClosedBy(null);
-        return Objects.requireNonNull(periods.save(period));
-    }
-
     public boolean canWrite(AcademicPeriod period) {
-        if (period == null) return false;
-        LocalDate today = LocalDate.now(clock);
-        if (period.getStatus() == AcademicPeriod.Status.OPEN && today.isAfter(period.getEndDate())) {
-            closePeriod(period.getId(), "SYSTEM", "Cierre automático por fecha de finalización.");
-            return false;
-        }
-        return period.isWritable(today);
+        return period != null && period.isWritable(LocalDate.now(clock));
     }
 
     public List<AcademicPeriod> periods(Long academicYearId) {

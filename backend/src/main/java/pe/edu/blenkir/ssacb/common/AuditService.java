@@ -22,21 +22,42 @@ import pe.edu.blenkir.ssacb.communication.*;
 import pe.edu.blenkir.ssacb.reporting.*;
 
 import org.springframework.stereotype.Service;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
 public class AuditService {
+    private static final ZoneId LIMA=ZoneId.of("America/Lima");
     private final AuditEntryRepository entries;
-    public AuditService(AuditEntryRepository entries){this.entries=entries;}
+    private final ObjectMapper objectMapper;
+    public AuditService(AuditEntryRepository entries,ObjectMapper objectMapper){
+        this.entries=entries;
+        this.objectMapper=objectMapper;
+    }
     public void log(String user,String action,String entity,Object id){
-        var entry=Objects.requireNonNull(AuditEntry.builder().fecha(LocalDateTime.now()).usuario(user)
-                .accion(action).entidad(entity).referencia(String.valueOf(id)).build());
-        entries.save(entry);
+        logChange(user,action,entity,id,null,null,null,null);
     }
     public void logWithReason(String user,String action,String entity,Object id,String reason){
-        var entry=Objects.requireNonNull(AuditEntry.builder().fecha(LocalDateTime.now()).usuario(user)
-                .accion(action).entidad(entity).referencia(String.valueOf(id)).motivo(reason).build());
+        logChange(user,action,entity,id,null,null,reason,null);
+    }
+    public void logChange(String user,String action,String entity,Object id,
+            Map<String,?> before,Map<String,?> after,String reason,String authorizedBy){
+        var entry=Objects.requireNonNull(AuditEntry.builder().fecha(LocalDateTime.now(LIMA)).usuario(user)
+                .accion(action).entidad(entity).referencia(String.valueOf(id)).motivo(reason)
+                .valorAnterior(serialize(before)).valorNuevo(serialize(after))
+                .autorizadoPor(authorizedBy).resultado("EXITOSO").build());
         entries.save(entry);
+    }
+    private String serialize(Map<String,?> snapshot){
+        if(snapshot==null)return null;
+        try {
+            return objectMapper.writeValueAsString(snapshot);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("No se pudo serializar el cambio para la auditoría.",e);
+        }
     }
 }

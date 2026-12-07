@@ -33,4 +33,5 @@ public interface StudentPaymentRepository extends JpaRepository<StudentPayment,L
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from StudentPayment p where p.id = :id")
     Optional<StudentPayment> lockById(@Param("id") Long id);
+    Optional<StudentPayment> findByIdempotencyKey(String idempotencyKey);
 }

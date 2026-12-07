@@ -27,9 +27,12 @@ import { CashComponent } from './features/finance/cash.component';
 import { NotificationsComponent } from './features/communication/notifications.component';
 import { AcademicAlertsComponent } from './features/academic/academic-alerts.component';
 import { AcademicPeriodsComponent } from './features/academic/academic-periods.component';
+import { AcademicPeriodSubmissionComponent } from './features/academic/academic-period-submission.component';
 import { AcademicCorrectionsComponent } from './features/academic/academic-corrections.component';
+import { PedagogyComponent } from './features/academic/pedagogy.component';
 import { UserManagementComponent } from './features/identity/user-management.component';
 import { HomeComponent } from './pages/home/home.component';
+import { InstitutionalManagementComponent } from './features/institutional/institutional-management.component';
 
 export const routes: Routes = [
   // Página institucional pública
@@ -51,7 +54,9 @@ export const routes: Routes = [
       { path: 'user-management', component: UserManagementComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR'] } },
       { path: 'academic-alerts', component: AcademicAlertsComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'DOCENTE'] } },
       { path: 'academic-periods', component: AcademicPeriodsComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR'] } },
+      { path: 'period-submission', component: AcademicPeriodSubmissionComponent, canActivate: [roleGuard], data: { roles: ['DOCENTE'] } },
       { path: 'academic-corrections', component: AcademicCorrectionsComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'DOCENTE'] } },
+      { path: 'pedagogy', component: PedagogyComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'DOCENTE'] } },
       { path: 'calendar', component: SchoolCalendarComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'SECRETARIA', 'DOCENTE', 'ESTUDIANTE'] } },
       { path: 'teachers', component: TeachersComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR'] } },
       { path: 'courses', component: CoursesComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'DOCENTE', 'SECRETARIA'] } },
@@ -73,6 +78,7 @@ export const routes: Routes = [
       { path: 'treasury', component: TreasuryComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'SECRETARIA'] } },
       { path: 'cash', component: CashComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'SECRETARIA'] } },
       { path: 'notifications', component: NotificationsComponent },
+      { path: 'institutional', component: InstitutionalManagementComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'SECRETARIA', 'DOCENTE'] } },
       { path: 'audit', component: AuditComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR'] } },
       { path: 'siagie', component: SiagieComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'SECRETARIA'] } },
       { path: 'competencies', component: CompetenciesComponent, canActivate: [roleGuard], data: { roles: ['ADMINISTRADOR', 'DOCENTE'] } },

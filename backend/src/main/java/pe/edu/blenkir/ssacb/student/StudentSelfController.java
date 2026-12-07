@@ -31,12 +31,14 @@ import java.util.*;
 @RequestMapping("/api/student/me")
 @PreAuthorize("hasRole('ESTUDIANTE')")
 public class StudentSelfController {
-    private final StudentRepository students; private final EnrollmentRepository enrollments; private final GradeRepository grades; private final AttendanceRepository attendances; private final AcademicRiskService academicRisk;
-    public StudentSelfController(StudentRepository students,EnrollmentRepository enrollments,GradeRepository grades,AttendanceRepository attendances,AcademicRiskService academicRisk){this.students=students;this.enrollments=enrollments;this.grades=grades;this.attendances=attendances;this.academicRisk=academicRisk;}
+    private final StudentRepository students; private final EnrollmentRepository enrollments; private final GradeRepository grades; private final AttendanceRepository attendances; private final AcademicRiskService academicRisk; private final AuditService audit;
+    public StudentSelfController(StudentRepository students,EnrollmentRepository enrollments,GradeRepository grades,AttendanceRepository attendances,AcademicRiskService academicRisk,AuditService audit){this.students=students;this.enrollments=enrollments;this.grades=grades;this.attendances=attendances;this.academicRisk=academicRisk;this.audit=audit;}
 
-    @GetMapping("/summary") @Transactional(readOnly = true)
+    @GetMapping("/summary") @Transactional
     public Map<String,Object> summary(Authentication a){
         var student=students.findByUser_Username(a.getName()).orElseThrow();
+        audit.logChange(a.getName(),"CONSULTAR_EXPEDIENTE","ESTUDIANTE",student.getId(),
+                null,null,null,null);
         var out=new LinkedHashMap<String,Object>();
         out.put("student",StudentController.dto(student));
         out.put("courses",enrollments.findByStudent_IdAndActivoTrue(student.getId()).stream()

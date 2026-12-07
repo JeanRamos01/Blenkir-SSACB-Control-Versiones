@@ -54,6 +54,7 @@ import { AuthService } from '../core/auth.service';
          </ng-container>
          <ng-container *ngSwitchCase="'DOCENTE'">
            <a routerLink="/courses" routerLinkActive="active"><i class="bi bi-book"></i> Mis cursos</a>
+           <a routerLink="/period-submission" routerLinkActive="active"><i class="bi bi-check2-square"></i> Confirmar periodo</a>
            <a routerLink="/schedules" routerLinkActive="active"><i class="bi bi-clock-history"></i> Mi horario</a>
            <a routerLink="/calendar" routerLinkActive="active"><i class="bi bi-calendar3"></i> Calendario escolar</a>
            <a routerLink="/attendance" routerLinkActive="active"><i class="bi bi-calendar-check"></i> Asistencia</a>

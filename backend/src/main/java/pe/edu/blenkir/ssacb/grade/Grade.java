@@ -35,5 +35,6 @@ public class Grade {
     @Column(nullable=false) private Double nota;
     @Column(length=240) private String observacion;
     @Column(nullable=false) private LocalDateTime actualizadoEn;
+    @Version private Long version;
     @PrePersist @PreUpdate void stamp(){ actualizadoEn = LocalDateTime.now(); }
 }

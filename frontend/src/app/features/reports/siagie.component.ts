@@ -1,5 +1,6 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ReportingApiService } from '../../core/services/reporting-api.service';
 
 type ExportKey = 'students' | 'enrollments' | 'competencies';
@@ -13,7 +14,7 @@ interface ExportGroup {
 @Component({
   selector: 'app-siagie',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule,FormsModule],
   template: `
     <div class="page-head">
       <div>
@@ -37,7 +38,39 @@ interface ExportGroup {
         [disabled]="loadingGroups || busy || availableSections.length === 0">
         <option *ngFor="let section of availableSections" [value]="section">{{section}}</option>
       </select>
-      <small class="text-muted">Cada archivo incluirá únicamente estudiantes y registros del grado y sección seleccionados.</small>
+      <label class="form-label">Año escolar</label>
+      <select class="form-select" [(ngModel)]="academicYearId" (ngModelChange)="loadPeriods()" [disabled]="busy">
+        <option [ngValue]="null">Todos los años</option><option *ngFor="let year of years" [ngValue]="year.id">{{year.year}}</option>
+      </select>
+      <label class="form-label">Periodo</label>
+      <select class="form-select" [(ngModel)]="periodId" (ngModelChange)="invalidateValidation()" [disabled]="busy || !academicYearId">
+        <option [ngValue]="null">Todos los periodos</option><option *ngFor="let period of periods" [ngValue]="period.id">{{period.name}}</option>
+      </select>
+      <label class="form-label">Curso</label>
+      <select class="form-select" [(ngModel)]="courseId" (ngModelChange)="invalidateValidation()" [disabled]="busy">
+        <option [ngValue]="null">Todos los cursos</option><option *ngFor="let course of availableCourses" [ngValue]="course.id">{{course.nombre}}</option>
+      </select>
+      <label class="form-label">Estado de matrícula</label>
+      <select class="form-select" [(ngModel)]="enrollmentActive" (ngModelChange)="invalidateValidation()" [disabled]="busy">
+        <option [ngValue]="null">Todos</option><option [ngValue]="true">Activa</option><option [ngValue]="false">Inactiva</option>
+      </select>
+      <small class="text-muted">Los archivos se limitan a los filtros elegidos. Ejecuta la prevalidación para revisar errores antes de exportar.</small>
+    </div>
+    <div class="d-flex align-items-center gap-2 mt-3">
+      <button class="btn btn-primary" [disabled]="!canValidate || validationBusy || busy" (click)="validate()">
+        {{validationBusy?'Validando…':'Validar datos'}}
+      </button>
+      <span *ngIf="validation" [class.text-success]="validation.ready" [class.text-danger]="!validation.ready">
+        {{validation.ready?'Validación sin errores':'Corrige los errores antes de exportar'}}
+      </span>
+    </div>
+    <div class="alert alert-danger mt-3" *ngIf="validation?.errors?.length">
+      <strong>Errores ({{validation.errors.length}})</strong>
+      <ul class="mb-0"><li *ngFor="let issue of validation.errors">{{issue.studentCode ? issue.studentCode + ': ' : ''}}{{issue.message}}</li></ul>
+    </div>
+    <div class="alert alert-warning mt-3" *ngIf="validation?.warnings?.length">
+      <strong>Advertencias</strong>
+      <ul class="mb-0"><li *ngFor="let issue of validation.warnings">{{issue.studentCode ? issue.studentCode + ': ' : ''}}{{issue.message}}</li></ul>
     </div>
     <div class="alert alert-info" *ngIf="loadingGroups">Cargando grados y secciones disponibles...</div>
     <div class="alert alert-warning" *ngIf="!loadingGroups && !groups.length && !error">
@@ -64,10 +97,19 @@ interface ExportGroup {
 export class SiagieComponent implements OnInit {
   private api = inject(ReportingApiService);
   groups: ExportGroup[] = [];
+  years: any[] = [];
+  periods: any[] = [];
+  courses: any[] = [];
   selectedGrade = '';
   selectedSection = '';
+  academicYearId: number | null = null;
+  periodId: number | null = null;
+  courseId: number | null = null;
+  enrollmentActive: boolean | null = null;
   loadingGroups = true;
   busy = false;
+  validationBusy = false;
+  validation: any = null;
   error = '';
 
   exports: { key: ExportKey; title: string; description: string }[] = [
@@ -87,10 +129,23 @@ export class SiagieComponent implements OnInit {
   }
 
   get canDownload(): boolean {
-    return !this.loadingGroups && !this.busy && !!this.selectedGrade && !!this.selectedSection;
+    return !this.loadingGroups && !this.busy && !this.validationBusy
+      && !!this.selectedGrade && !!this.selectedSection && this.validation?.ready === true;
+  }
+
+  get canValidate(): boolean {
+    return !this.loadingGroups && !!this.selectedGrade && !!this.selectedSection;
+  }
+
+  get availableCourses(): any[] {
+    return this.courses.filter(course => course.grado === this.selectedGrade
+      && course.seccion === this.selectedSection
+      && (!this.academicYearId || course.academicYearId === this.academicYearId));
   }
 
   ngOnInit(): void {
+    this.api.academicYears().subscribe({next:years=>this.years=years,error:()=>this.error='No se pudieron cargar los años escolares.'});
+    this.api.courses().subscribe({next:courses=>this.courses=courses,error:()=>this.error='No se pudieron cargar los cursos.'});
     this.api.exportGroups().subscribe({
       next: groups => {
         this.groups = groups;
@@ -109,11 +164,48 @@ export class SiagieComponent implements OnInit {
     const select = event.target as HTMLSelectElement;
     this.selectedGrade = select.value;
     this.selectedSection = this.availableSections[0] ?? '';
+    this.courseId = null;
+    this.invalidateValidation();
   }
 
   onSectionChange(event: Event): void {
     const select = event.target as HTMLSelectElement;
     this.selectedSection = select.value;
+    this.courseId = null;
+    this.invalidateValidation();
+  }
+
+  loadPeriods(): void {
+    this.periods=[];
+    this.periodId=null;
+    this.courseId=null;
+    this.invalidateValidation();
+    if(!this.academicYearId)return;
+    this.api.periods(this.academicYearId).subscribe({
+      next:periods=>this.periods=periods,
+      error:()=>this.error='No se pudieron cargar los periodos del año escolar.'
+    });
+  }
+
+  invalidateValidation(): void {
+    this.validation=null;
+  }
+
+  private filters(): any {
+    return {
+      grado:this.selectedGrade,seccion:this.selectedSection,academicYearId:this.academicYearId,
+      periodId:this.periodId,courseId:this.courseId,enrollmentActive:this.enrollmentActive
+    };
+  }
+
+  validate(): void {
+    if(!this.canValidate)return;
+    this.validationBusy=true;
+    this.error='';
+    this.api.validateExport(this.filters()).subscribe({
+      next:report=>{this.validation=report;this.validationBusy=false;},
+      error:err=>{this.validationBusy=false;this.error=err?.error?.message||'No se pudo validar la selección.';}
+    });
   }
 
   download(key: ExportKey, format: ExportFormat): void {
@@ -123,7 +215,7 @@ export class SiagieComponent implements OnInit {
 
     this.busy = true;
     this.error = '';
-    this.api.downloadExport(key, format, this.selectedGrade, this.selectedSection).subscribe({
+    this.api.downloadExport(key, format, this.selectedGrade, this.selectedSection,this.filters()).subscribe({
       next: blob => {
         const csvNames: Record<ExportKey, string> = {
           students: 'blenkir_padron_siagie_preparacion',

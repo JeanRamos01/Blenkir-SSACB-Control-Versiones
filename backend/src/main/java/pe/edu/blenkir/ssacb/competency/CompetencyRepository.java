@@ -25,5 +25,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 public interface CompetencyRepository extends JpaRepository<Competency,Long> {
+    java.util.List<Competency> findByCourse_IdAndActivoTrue(Long courseId);
     List<Competency> findByCourse_Id(Long id);
 }

@@ -65,9 +65,17 @@ public class AcademicPeriod {
     @Column(name = "closed_by", length = 80)
     private String closedBy;
 
+    @Column(name="closure_revision",nullable=false)
+    @Builder.Default
+    private Long closureRevision=0L;
+
+    @Column(name="reopened_for_correction",nullable=false)
+    @Builder.Default
+    private boolean reopenedForCorrection=false;
+
     public enum Status { SCHEDULED, OPEN, CLOSED }
 
     public boolean isWritable(LocalDate today) {
-        return status == Status.OPEN && !today.isAfter(endDate);
+        return status == Status.OPEN && (!today.isAfter(endDate) || reopenedForCorrection);
     }
 }

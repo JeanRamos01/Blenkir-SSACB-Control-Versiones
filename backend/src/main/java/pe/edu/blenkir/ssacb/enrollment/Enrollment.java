@@ -32,4 +32,5 @@ public class Enrollment {
     @ManyToOne(optional=false, fetch=FetchType.LAZY) @JoinColumn(name="estudiante_id") private Student student;
     @ManyToOne(optional=false, fetch=FetchType.LAZY) @JoinColumn(name="curso_id") private Course course;
     @Column(nullable=false) @Builder.Default private boolean activo = true;
+    @Version private Long version;
 }

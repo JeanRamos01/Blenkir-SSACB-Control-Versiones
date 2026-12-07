@@ -4,13 +4,15 @@ import { environment } from '../../environments/environment';
 @Injectable({providedIn:'root'})
 export class ApiService{
   private http=inject(HttpClient); private base=`${environment.apiBaseUrl}/api`;
-  dashboard(){
-  return this.http.get<any>(`${this.base}/dashboard`);
+  dashboard(filters:any={}){
+  let p=new HttpParams();
+  Object.keys(filters).forEach(key=>{const value=filters[key];if(value!==null&&value!==undefined&&value!=='')p=p.set(key,value);});
+  return this.http.get<any>(`${this.base}/dashboard`,{params:p});
 }
   students(){return this.http.get<any[]>(`${this.base}/students`);}
   addStudent(x:any){return this.http.post(`${this.base}/students`,x);}
   updateStudent(id:number,x:any){return this.http.put<any>(`${this.base}/students/${id}`,x);}
-  studentStatus(id:number,active:boolean){return this.http.patch<any>(`${this.base}/students/${id}/status`,{}, {params:{active}});}
+  studentStatus(id:number,active:boolean,version:number){return this.http.patch<any>(`${this.base}/students/${id}/status`,{}, {params:{active,version}});}
   teachers(){return this.http.get<any[]>(`${this.base}/teachers`);}
   addTeacher(x:any){return this.http.post(`${this.base}/teachers`,x);}
   updateTeacher(id:number,x:any){return this.http.put<any>(`${this.base}/teachers/${id}`,x);}
@@ -37,7 +39,7 @@ export class ApiService{
   studentSummary(){return this.http.get<any>(`${this.base}/student/me/summary`);}
   enrollmentList(){return this.http.get<any[]>(`${this.base}/enrollments`);}
   registerEnrollment(studentId:number,courseId:number){return this.http.post<any>(`${this.base}/enrollments`,{},{params:{studentId,courseId}});}
-  enrollmentStatus(id:number,active:boolean){return this.http.patch<any>(`${this.base}/enrollments/${id}/status`,{},{params:{active}});}
+  enrollmentStatus(id:number,active:boolean,version:number){return this.http.patch<any>(`${this.base}/enrollments/${id}/status`,{},{params:{active,version}});}
   curriculum(){return this.http.get<any[]>(`${this.base}/curriculum`);}
   assignTeacher(cursoId:number,docenteId:number|null){return this.http.put<any>(`${this.base}/curriculum/assignment`,{cursoId,docenteId});}
   schedules(){return this.http.get<any[]>(`${this.base}/schedules`);}
@@ -57,7 +59,7 @@ export class ApiService{
   charges(){return this.http.get<any[]>(`${this.base}/finance/charges`);}
   createCharge(x:any){return this.http.post<any>(`${this.base}/finance/charges`,x);}
   payments(){return this.http.get<any[]>(`${this.base}/finance/payments`);}
-  recordPayment(x:any){return this.http.post<any>(`${this.base}/finance/payments`,x);}
+  recordPayment(x:any,idempotencyKey:string){return this.http.post<any>(`${this.base}/finance/payments`,x,{headers:{'Idempotency-Key':idempotencyKey}});}
   cash(){return this.http.get<any>(`${this.base}/finance/cash`);}
   manualCash(x:any){return this.http.post<any>(`${this.base}/finance/cash`,x);}
   notifications(){return this.http.get<any[]>(`${this.base}/notifications`);}

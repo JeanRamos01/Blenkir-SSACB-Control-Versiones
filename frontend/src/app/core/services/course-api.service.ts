@@ -9,6 +9,7 @@ export class CourseApiService {
   teachers(){return this.http.get<any[]>(`${this.base}/teachers`);}
   students(){return this.http.get<any[]>(`${this.base}/students`);}
   curriculum(){return this.http.get<any[]>(`${this.base}/curriculum`);}
+  curriculumLoad(yearId?:number){let p=new HttpParams();if(yearId)p=p.set('yearId',yearId);return this.http.get<any>(`${this.base}/curriculum/load`,{params:p});}
   courses(){return this.http.get<any[]>(`${this.base}/courses`);}
   addCourse(x:any){return this.http.post(`${this.base}/courses`,x);}
   updateCourse(id:number,x:any){return this.http.put<any>(`${this.base}/courses/${id}`,x);}
@@ -21,10 +22,10 @@ export class CourseApiService {
   }
   academicYears(){return this.http.get<any[]>(`${this.base}/academic-periods/years`);}
   academicPeriods(yearId:number){return this.http.get<any[]>(`${this.base}/academic-periods/years/${yearId}`);}
-  assignTeacher(cursoId:number,docenteId:number|null){return this.http.put<any>(`${this.base}/curriculum/assignment`,{cursoId,docenteId});}
+  assignTeacher(cursoId:number,docenteId:number|null,weeklyHours?:number|null,tutor?:boolean){return this.http.put<any>(`${this.base}/curriculum/assignment`,{cursoId,docenteId,weeklyHours,tutor});}
   enrollmentList(){return this.http.get<any[]>(`${this.base}/enrollments`);}
   registerEnrollment(studentId:number,courseId:number){return this.http.post<any>(`${this.base}/enrollments`,{},{params:{studentId,courseId}});}
-  enrollmentStatus(id:number,active:boolean){return this.http.patch<any>(`${this.base}/enrollments/${id}/status`,{},{params:{active}});}
+  enrollmentStatus(id:number,active:boolean,version:number){return this.http.patch<any>(`${this.base}/enrollments/${id}/status`,{},{params:{active,version}});}
   pagedEnrollments(page=0,size=20,active?:boolean){
     let p=new HttpParams().set('page',page).set('size',size);
     if(active!==undefined)p=p.set('active',active);

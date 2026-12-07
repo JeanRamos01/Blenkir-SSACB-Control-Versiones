@@ -36,5 +36,5 @@ public class CashEntry {
     @Column(nullable=false,length=160) private String concepto;
     @Column(nullable=false,precision=12,scale=2) private BigDecimal importe;
     @Column(nullable=false,length=80) private String usuario;
-    @OneToOne(fetch=FetchType.LAZY) @JoinColumn(name="pago_id",unique=true) private StudentPayment payment;
+    @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="pago_id") private StudentPayment payment;
 }

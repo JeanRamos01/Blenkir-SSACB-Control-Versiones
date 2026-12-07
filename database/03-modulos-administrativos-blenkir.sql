@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS movimientos_caja_blenkir (
   concepto VARCHAR(160) NOT NULL,
   importe NUMERIC(12,2) NOT NULL CHECK(importe > 0),
   usuario VARCHAR(80) NOT NULL,
-  pago_id BIGINT UNIQUE REFERENCES pagos_blenkir(id)
+  pago_id BIGINT REFERENCES pagos_blenkir(id)
 );
 CREATE INDEX IF NOT EXISTS idx_caja_fecha ON movimientos_caja_blenkir(fecha);
 

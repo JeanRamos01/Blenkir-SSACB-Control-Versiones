@@ -27,6 +27,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -34,7 +35,8 @@ import static org.mockito.Mockito.*;
 class AcademicPeriodServiceTest {
     private final AcademicYearRepository years = mock(AcademicYearRepository.class);
     private final AcademicPeriodRepository periods = mock(AcademicPeriodRepository.class);
-    private final AcademicPeriodService service = new AcademicPeriodService(years, periods);
+    private final AuditService audit = mock(AuditService.class);
+    private final AcademicPeriodService service = new AcademicPeriodService(years, periods,audit);
 
     @Test
     void createsExactlyFourPeriodsForAnAcademicYear() {
@@ -51,6 +53,23 @@ class AcademicPeriodServiceTest {
 
         verify(periods, times(4)).save(any(AcademicPeriod.class));
         assertEquals(2026, year.getYear());
+    }
+
+    @Test
+    void configuredPeriodCountUsesTheFullSchoolYearRange() {
+        when(years.findByYear(2026)).thenReturn(Optional.empty());
+        when(years.save(any(AcademicYear.class))).thenAnswer(invocation -> {
+            AcademicYear year = invocation.getArgument(0);
+            year.setId(10L);
+            return year;
+        });
+        when(periods.save(any(AcademicPeriod.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.createYear(2026,LocalDate.of(2026,3,1),LocalDate.of(2026,12,18),"EBR",3);
+
+        var savedPeriods=org.mockito.ArgumentCaptor.forClass(AcademicPeriod.class);
+        verify(periods,times(3)).save(savedPeriods.capture());
+        assertEquals(LocalDate.of(2026,12,18),savedPeriods.getAllValues().get(2).getEndDate());
     }
 
     @Test
@@ -72,6 +91,27 @@ class AcademicPeriodServiceTest {
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
                 () -> service.configurePeriod(3L,
                         LocalDate.of(2026, 8, 1),
-                        LocalDate.of(2026, 10, 31)));
+                        LocalDate.of(2026, 10, 31),"admin"));
+    }
+
+    @Test
+    void expiredOpenPeriodIsReadOnlyUntilAuthorizedReopening(){
+        AcademicPeriod period=AcademicPeriod.builder().status(AcademicPeriod.Status.OPEN)
+                .startDate(LocalDate.now(java.time.ZoneId.of("America/Lima")).minusMonths(2))
+                .endDate(LocalDate.now(java.time.ZoneId.of("America/Lima")).minusDays(1)).build();
+
+        assertFalse(service.canWrite(period));
+        assertEquals(AcademicPeriod.Status.OPEN,period.getStatus());
+    }
+
+    @Test
+    void cannotUseOpenEndpointToBypassAuthorizedReopening(){
+        AcademicPeriod period=AcademicPeriod.builder().id(8L).status(AcademicPeriod.Status.CLOSED).build();
+        when(periods.findByIdForUpdate(8L)).thenReturn(Optional.of(period));
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                ()->service.openPeriod(8L,"admin"));
+
+        verify(periods,never()).save(any(AcademicPeriod.class));
     }
 }

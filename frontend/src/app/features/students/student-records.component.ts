@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { StudentApiService } from '../../core/services/student-api.service';
+import { PedagogyApiService } from '../../core/services/pedagogy-api.service';
+import { AuthService } from '../../core/auth.service';
 
 @Component({
   selector: 'app-student-records',
@@ -51,7 +53,7 @@ import { StudentApiService } from '../../core/services/student-api.service';
         <div>
           <label class="form-label fw-semibold" for="student-select">Estudiante ({{filteredStudents.length}})</label>
           <select id="student-select" class="form-select" [(ngModel)]="studentId"
-            [disabled]="loading || filteredStudents.length === 0">
+            (ngModelChange)="loadStudentDetails($event)" [disabled]="loading || filteredStudents.length === 0">
             <option [ngValue]="null">Selecciona un estudiante</option>
             <option *ngFor="let student of filteredStudents" [ngValue]="student.id">
               {{student.apellidos}}, {{student.nombres}} · {{student.grado || 'Sin grado'}} {{student.seccion || ''}}
@@ -153,6 +155,33 @@ import { StudentApiService } from '../../core/services/student-api.service';
             </tbody>
           </table>
         </div>
+        <div class="split mt-3">
+          <div class="panel">
+            <h3>Trayectoria de matrículas</h3>
+            <div class="alert alert-danger" *ngIf="historyError">{{historyError}}</div>
+            <table class="table table-hover"><thead><tr><th>Año</th><th>Curso</th><th>Grado / sección</th><th>Estado</th></tr></thead>
+              <tbody><tr *ngFor="let item of enrollmentHistory"><td>{{item.academicYear||'—'}}</td><td>{{item.course}}</td><td>{{item.grade||'—'}} {{item.section||''}}</td><td>{{item.active?'Activa':'Histórica'}}</td></tr>
+                <tr *ngIf="!enrollmentHistory.length"><td colspan="4" class="text-muted">No hay matrículas históricas disponibles.</td></tr></tbody>
+            </table>
+          </div>
+          <div class="panel">
+            <h3>Acompañamiento pedagógico</h3>
+            <table class="table table-hover"><thead><tr><th>Periodo / área</th><th>Acción de refuerzo</th><th>Seguimiento</th><th>Resultado</th></tr></thead>
+              <tbody><tr *ngFor="let item of selectedFollowUps"><td>{{item.academicYear}} · {{item.course}} · {{item.competency}}</td><td>{{item.reinforcementAction}}</td><td>{{item.followUpDate?(item.followUpDate|date:'dd/MM/yyyy'):'—'}} · {{item.status}}</td><td>{{item.outcome||'Pendiente'}}</td></tr>
+                <tr *ngIf="!selectedFollowUps.length"><td colspan="4" class="text-muted">No hay acciones de acompañamiento registradas.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel mt-3">
+          <h3>Apoderados vinculados</h3>
+          <ng-container *ngIf="auth.role==='ADMINISTRADOR'; else guardianRestricted">
+            <div class="table-responsive"><table class="table table-hover"><thead><tr><th>Apoderado</th><th>Parentesco</th><th>Teléfono</th><th>Correo</th></tr></thead>
+              <tbody><tr *ngFor="let guardian of guardians"><td>{{guardian.name}}</td><td>{{guardian.relationship}}</td><td>{{guardian.phone||'—'}}</td><td>{{guardian.email||'—'}}</td></tr>
+                <tr *ngIf="!guardians.length"><td colspan="4" class="text-muted">No hay apoderados autorizados vinculados.</td></tr></tbody>
+            </table></div>
+          </ng-container>
+          <ng-template #guardianRestricted><p class="text-muted mb-0">Los datos de contacto de apoderados están restringidos a Administración.</p></ng-template>
+        </div>
         <p class="report-disclaimer">Reporte generado con los datos académicos registrados en el sistema.</p>
       </section>
     </div>
@@ -203,10 +232,16 @@ import { StudentApiService } from '../../core/services/student-api.service';
 })
 export class StudentRecordsComponent implements OnInit {
   private api = inject(StudentApiService);
+  private pedagogyApi=inject(PedagogyApiService);
+  auth=inject(AuthService);
   students: any[] = [];
   grades: any[] = [];
   attendance: any[] = [];
   competencyResults: any[] = [];
+  enrollmentHistory:any[]=[];
+  guardians:any[]=[];
+  followUps:any[]=[];
+  historyError='';
   studentId: number | null = null;
   search = '';
   gradeFilter = '';
@@ -260,6 +295,10 @@ export class StudentRecordsComponent implements OnInit {
     return this.competencyResults.filter(item => item.estudianteId === this.studentId);
   }
 
+  get selectedFollowUps():any[]{
+    return this.followUps.filter(item=>item.studentId===this.studentId);
+  }
+
   get gradeAverage(): number | null {
     const grades = this.selectedGrades
       .map(grade => Number(grade.nota))
@@ -297,7 +336,24 @@ export class StudentRecordsComponent implements OnInit {
     }
     if (this.studentId !== null && !this.filteredStudents.some(student => student.id === this.studentId)) {
       this.studentId = null;
+      this.clearStudentDetails();
     }
+  }
+
+  loadStudentDetails(id:number|null):void{
+    this.clearStudentDetails();
+    if(id===null)return;
+    forkJoin({
+      history:this.api.academicHistory(id),
+      followUps:this.pedagogyApi.followUps({studentId:id})
+    }).subscribe({
+      next:data=>{this.enrollmentHistory=data.history.enrollments;this.guardians=data.history.guardians;this.followUps=data.followUps;},
+      error:error=>{this.historyError=error?.error?.message||'No se pudo cargar la trayectoria integral del estudiante.';}
+    });
+  }
+
+  private clearStudentDetails():void{
+    this.enrollmentHistory=[];this.guardians=[];this.followUps=[];this.historyError='';
   }
 
   printReport(): void {

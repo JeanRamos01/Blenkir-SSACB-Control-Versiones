@@ -20,10 +20,14 @@ import pe.edu.blenkir.ssacb.calendar.*;
 import pe.edu.blenkir.ssacb.finance.*;
 import pe.edu.blenkir.ssacb.communication.*;
 import pe.edu.blenkir.ssacb.reporting.*;
+import pe.edu.blenkir.ssacb.common.AuditService;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Size;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -38,30 +42,70 @@ import java.util.Objects;
 public class AcademicPeriodController {
     private final AcademicYearRepository years;
     private final AcademicPeriodService service;
+    private final AcademicYearStructureService structures;
+    private final AcademicPeriodWorkflowService workflow;
     private final AuditService audit;
 
-    public AcademicPeriodController(AcademicYearRepository years, AcademicPeriodService service, AuditService audit) {
+    public AcademicPeriodController(AcademicYearRepository years,AcademicPeriodService service,
+                                    AcademicYearStructureService structures,
+                                    AcademicPeriodWorkflowService workflow,AuditService audit) {
         this.years = years;
         this.service = service;
-        this.audit = audit;
+        this.structures=structures;
+        this.workflow=workflow;
+        this.audit=audit;
     }
 
     public record CreateYear(@NotNull Integer year,
                              @NotNull LocalDate startDate,
-                             @NotNull LocalDate endDate) {}
+                             @NotNull LocalDate endDate,
+                             @NotBlank @Size(max=40) String educationLevel,
+                             @Min(1) @Max(12) Integer periodCount) {}
+    public record CopyStructure(@NotNull Long sourceYearId,boolean copyTeacherAssignments) {}
     public record ConfigurePeriod(@NotNull LocalDate startDate,
                                   @NotNull LocalDate endDate) {}
     public record ClosePeriod(@NotBlank String reason) {}
     public record ReopenPeriod(@NotBlank String reason) {}
+    public record RankingMethodInput(@NotNull AcademicYear.RankingMethod method) {}
+    public record AcademicYearSummary(Long id,Integer year,String educationLevel,LocalDate startDate,
+                                      LocalDate endDate,String status,String rankingMethod) {}
 
     @GetMapping("/years")
-    public List<AcademicYear> years() {
-        return years.findAll();
+    public List<AcademicYearSummary> years() {
+        return years.findAll().stream()
+                .map(AcademicPeriodController::yearSummary).toList();
     }
 
     @PostMapping("/years")
     public AcademicYear createYear(@Valid @RequestBody CreateYear request) {
-        return service.createYear(request.year(), request.startDate(), request.endDate());
+        return service.createYear(request.year(),request.startDate(),request.endDate(),
+                request.educationLevel(),request.periodCount());
+    }
+
+    @PutMapping("/years/{yearId}/ranking-method")
+    public AcademicYearSummary configureRankingMethod(@PathVariable Long yearId,
+            @Valid @RequestBody RankingMethodInput request,Authentication authentication) {
+        AcademicYear year=years.findById(Objects.requireNonNull(yearId))
+                .orElseThrow(() -> new IllegalArgumentException("Año escolar no encontrado."));
+        AcademicYear.RankingMethod previous=year.getRankingMethod();
+        year.setRankingMethod(request.method());
+        AcademicYear saved=years.save(year);
+        audit.logChange(authentication.getName(),"CONFIGURAR_METODO_RANKING","AÑO_ESCOLAR",yearId,
+                java.util.Map.of("rankingMethod",previous.name()),
+                java.util.Map.of("rankingMethod",saved.getRankingMethod().name()),null,null);
+        return yearSummary(saved);
+    }
+
+    private static AcademicYearSummary yearSummary(AcademicYear year) {
+        return new AcademicYearSummary(year.getId(),year.getYear(),year.getEducationLevel(),
+                year.getStartDate(),year.getEndDate(),year.getStatus().name(),year.getRankingMethod().name());
+    }
+
+    @PostMapping("/years/{targetYearId}/copy-structure")
+    public AcademicYearStructureService.CopyResult copyStructure(@PathVariable Long targetYearId,
+            @Valid @RequestBody CopyStructure request,Authentication authentication) {
+        return structures.copyStructure(request.sourceYearId(),targetYearId,
+                request.copyTeacherAssignments(),authentication.getName());
     }
 
     @GetMapping("/years/{yearId}")
@@ -74,28 +118,38 @@ public class AcademicPeriodController {
 
     @PutMapping("/{periodId}")
     public AcademicPeriod configure(@PathVariable Long periodId,
-                                    @Valid @RequestBody ConfigurePeriod request) {
-        return service.configurePeriod(periodId, request.startDate(), request.endDate());
+                                    @Valid @RequestBody ConfigurePeriod request,
+                                    Authentication authentication) {
+        return service.configurePeriod(periodId,request.startDate(),request.endDate(),authentication.getName());
     }
 
     @PostMapping("/{periodId}/open")
     public AcademicPeriod open(@PathVariable Long periodId, Authentication authentication) {
-        return service.openPeriod(periodId, authentication.getName());
+        return service.openPeriod(periodId,authentication.getName());
     }
 
     @PostMapping("/{periodId}/close")
     public AcademicPeriod close(@PathVariable Long periodId,
                                 @Valid @RequestBody ClosePeriod request,
                                 Authentication authentication) {
-        return service.closePeriod(periodId, authentication.getName(), request.reason());
+        return workflow.close(periodId,authentication.getName(),request.reason());
     }
 
     @PostMapping("/{periodId}/reopen")
     public AcademicPeriod reopen(@PathVariable Long periodId,
                                  @Valid @RequestBody ReopenPeriod request,
                                  Authentication authentication) {
-        AcademicPeriod period = service.reopenPeriod(periodId, authentication.getName(), request.reason());
-        audit.logWithReason(authentication.getName(), "REAPERTURA_PERIODO", "PERIODO_ACADEMICO", periodId, request.reason());
-        return period;
+        return workflow.reopen(periodId,authentication.getName(),request.reason());
+    }
+
+    @GetMapping("/{periodId}/readiness")
+    public AcademicPeriodWorkflowService.Readiness readiness(@PathVariable Long periodId) {
+        return workflow.readiness(periodId);
+    }
+
+    @GetMapping("/{periodId}/snapshots")
+    public List<AcademicPeriodWorkflowService.SnapshotDto> snapshots(@PathVariable Long periodId,
+            @RequestParam(required=false) Long revision) {
+        return workflow.snapshots(periodId,revision);
     }
 }

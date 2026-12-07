@@ -35,4 +35,12 @@ public class CompetencyResult {
     @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="academic_period_id") private AcademicPeriod academicPeriod;
     @Column(nullable=false,length=2) private String nivel;
     @Column(length=1000) private String conclusion;
+    @Column(length=2000) private String fortalezas;
+    @Column(length=2000) private String dificultades;
+    @Column(length=2000) private String aspectosMejora;
+    @Column(length=2000) private String sugerencias;
+    @Column(length=2000) private String recomendaciones;
+    @Column(length=4000) private String evidencias;
+    @Column(length=1000) private String avance;
+    @Version private Long version;
 }

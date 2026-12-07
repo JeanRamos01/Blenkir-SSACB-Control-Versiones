@@ -27,6 +27,9 @@ import java.util.*;
 public interface CourseRepository extends JpaRepository<Course,Long>{
     List<Course> findByTeacher_IdAndActivoTrue(Long teacherId);
     Optional<Course> findByCodigo(String codigo);
+    List<Course> findByAcademicYear_Id(Long academicYearId);
+    List<Course> findByAcademicYear_IdAndActivoTrue(Long academicYearId);
+    Optional<Course> findByAcademicYear_IdAndCodigoIgnoreCase(Long academicYearId,String codigo);
     long countByActivoTrue();
     Page<Course> findByCodigoContainingIgnoreCaseOrNombreContainingIgnoreCase(String codigo,String nombre,Pageable pageable);
     Page<Course> findByActivo(boolean activo,Pageable pageable);

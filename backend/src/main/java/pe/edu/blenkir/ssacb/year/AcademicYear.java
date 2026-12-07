@@ -38,6 +38,9 @@ public class AcademicYear {
     @Column(name = "year", nullable = false)
     private Integer year;
 
+    @Column(name = "education_level", length = 40)
+    private String educationLevel;
+
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
 
@@ -49,9 +52,18 @@ public class AcademicYear {
     @Builder.Default
     private Status status = Status.PLANNING;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name="ranking_method",nullable=false,length=20)
+    @Builder.Default
+    private RankingMethod rankingMethod=RankingMethod.WEIGHTED;
+
+    @Version
+    private Long version;
+
     @OneToMany(mappedBy = "academicYear")
     @Builder.Default
     private List<AcademicPeriod> periods = new ArrayList<>();
 
     public enum Status { PLANNING, ACTIVE, CLOSED }
+    public enum RankingMethod { WEIGHTED, ARITHMETIC }
 }

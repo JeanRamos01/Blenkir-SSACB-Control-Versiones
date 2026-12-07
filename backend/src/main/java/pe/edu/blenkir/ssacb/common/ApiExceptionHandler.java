@@ -22,6 +22,7 @@ import pe.edu.blenkir.ssacb.communication.*;
 import pe.edu.blenkir.ssacb.reporting.*;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.*;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -47,6 +48,13 @@ public class ApiExceptionHandler {
     ResponseEntity<?> missing(java.util.NoSuchElementException e){return ResponseEntity.status(404).body(Map.of("message","Registro no encontrado"));}
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<?> conflict(DataIntegrityViolationException e){ return ResponseEntity.status(409).body(Map.of("message","El registro ya existe o está relacionado con otros datos.")); }
+    @ExceptionHandler(ConflictException.class)
+    ResponseEntity<?> conflict(ConflictException e){return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message",e.getMessage()));}
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ResponseEntity<?> staleWrite(OptimisticLockingFailureException e){
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message","Otro usuario modificó este registro. Actualiza la información antes de volver a guardar."));
+    }
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<?> unauthorized(AuthenticationException e){
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

@@ -10,4 +10,5 @@ export class CommunicationApiService {
   postNotification(x:any){return this.http.post<any>(`${this.base}/notifications`,x);}
   updateNotification(id:number,x:any){return this.http.put<any>(`${this.base}/notifications/${id}`,x);}
   deleteNotification(id:number){return this.http.delete(`${this.base}/notifications/${id}`);}
+  markNotificationRead(id:number){return this.http.post<any>(`${this.base}/notifications/${id}/read`,{});}
 }

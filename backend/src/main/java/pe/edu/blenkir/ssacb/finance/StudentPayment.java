@@ -37,6 +37,7 @@ public class StudentPayment {
     @Column(nullable=false) private LocalDateTime fecha;
     @Column(nullable=false,length=80) private String registradoPor;
     @Column(length=100) private String referencia;
+    @Column(name="clave_idempotencia",length=80,unique=true) private String idempotencyKey;
     @Column(nullable=false) @Builder.Default private boolean reversed = false;
     @Column(name="reversed_at") private java.time.LocalDateTime reversedAt;
     @Column(name="reversed_by",length=80) private String reversedBy;

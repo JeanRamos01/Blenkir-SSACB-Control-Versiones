@@ -27,6 +27,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface SchoolCalendarEventRepository extends JpaRepository<SchoolCalendarEvent,Long> {
+    List<SchoolCalendarEvent> findByAcademicYear_IdOrderByStartDateAsc(Long academicYearId);
+    List<SchoolCalendarEvent> findByAcademicYear_IdAndStartDateLessThanEqualAndEndDateGreaterThanEqualOrderByStartDateAsc(
+            Long academicYearId,LocalDate endDate,LocalDate startDate);
     List<SchoolCalendarEvent> findByStartDateLessThanEqualAndEndDateGreaterThanEqualOrderByStartDateAsc(
             LocalDate endDate, LocalDate startDate);
 }

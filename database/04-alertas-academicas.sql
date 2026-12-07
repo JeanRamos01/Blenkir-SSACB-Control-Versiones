@@ -24,3 +24,5 @@ CREATE INDEX IF NOT EXISTS idx_alertas_curso_fecha
   ON alertas_academicas (curso_id, fecha_generacion DESC);
 
 COMMIT;
+
+SELECT*FROM usuarios;

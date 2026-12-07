@@ -78,7 +78,8 @@ public class UserAccountAdminController {
             throw new IllegalArgumentException("La contraseña no debe superar 72 bytes para el algoritmo BCrypt.");
         user.setPasswordHash(encoder.encode(request.password()));
         UserAccount saved = users.save(user);
-        audit.log(authentication.getName(), "RESTABLECER_PASSWORD", "USUARIO", saved.getId());
+        audit.logChange(authentication.getName(),"RESTABLECER_PASSWORD","USUARIO",saved.getId(),
+                null,java.util.Map.of("credencialActualizada",true),null,authentication.getName());
         return dto(saved);
     }
 

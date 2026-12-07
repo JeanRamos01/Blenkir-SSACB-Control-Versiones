@@ -3,6 +3,8 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { StudentApiService } from '../../core/services/student-api.service';
+import { PedagogyApiService } from '../../core/services/pedagogy-api.service';
+import { AuthService } from '../../core/auth.service';
 import { StudentRecordsComponent } from './student-records.component';
 
 describe('StudentRecordsComponent', () => {
@@ -25,10 +27,16 @@ describe('StudentRecordsComponent', () => {
     ]));
     api.attendance.and.returnValue(of([{ estudianteId: 1, estado: 'PRESENTE' }]));
     api.competencyResults.and.returnValue(of([{ estudianteId: 1, nivel: 'A' }]));
+    const pedagogyApi=jasmine.createSpyObj<PedagogyApiService>('PedagogyApiService',['followUps']);
+    pedagogyApi.followUps.and.returnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [StudentRecordsComponent],
-      providers: [{ provide: StudentApiService, useValue: api }]
+      providers: [
+        { provide: StudentApiService, useValue: api },
+        { provide: PedagogyApiService, useValue: pedagogyApi },
+        { provide: AuthService, useValue: { role: 'ADMINISTRADOR' } }
+      ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(StudentRecordsComponent);

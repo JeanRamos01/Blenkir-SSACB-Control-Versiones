@@ -9,7 +9,8 @@ export class StudentApiService {
   students(){return this.http.get<any[]>(`${this.base}/students`);}
   addStudent(x:any){return this.http.post(`${this.base}/students`,x);}
   updateStudent(id:number,x:any){return this.http.put<any>(`${this.base}/students/${id}`,x);}
-  studentStatus(id:number,active:boolean){return this.http.patch<any>(`${this.base}/students/${id}/status`,{}, {params:{active}});}
+  studentStatus(id:number,active:boolean,version:number){return this.http.patch<any>(`${this.base}/students/${id}/status`,{}, {params:{active,version}});}
+  academicHistory(id:number){return this.http.get<any>(`${this.base}/students/${id}/history`);}
   pagedStudents(page=0,size=20,q='',active?:boolean){
     let p=new HttpParams().set('page',page).set('size',size);
     if(q)p=p.set('q',q);if(active!==undefined)p=p.set('active',active);

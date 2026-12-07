@@ -12,7 +12,7 @@ export class FinanceApiService {
   charges(){return this.http.get<any[]>(`${this.base}/finance/charges`);}
   createCharge(x:any){return this.http.post<any>(`${this.base}/finance/charges`,x);}
   payments(){return this.http.get<any[]>(`${this.base}/finance/payments`);}
-  recordPayment(x:any){return this.http.post<any>(`${this.base}/finance/payments`,x);}
+  recordPayment(x:any,idempotencyKey:string){return this.http.post<any>(`${this.base}/finance/payments`,x,{headers:{'Idempotency-Key':idempotencyKey}});}
   reversePayment(id:number,reason:string){return this.http.post<any>(`${this.base}/finance/payments/${id}/reverse`,{reason});}
   cash(){return this.http.get<any>(`${this.base}/finance/cash`);}
   manualCash(x:any){return this.http.post<any>(`${this.base}/finance/cash`,x);}

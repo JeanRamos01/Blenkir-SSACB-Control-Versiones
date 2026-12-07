@@ -67,16 +67,22 @@ class FinanceControllerTest {
             .student(Student.builder().id(3L).nombres("Alumno").apellidos("Blenkir").build()).build();
     }
 
+    @SuppressWarnings("null")
     @Test void rejectsPaymentsAboveBalanceWithoutChangingCash(){
         when(charges.lockById(5L)).thenReturn(Optional.of(pending()));
         var request=new FinanceController.PaymentInput(5L,new BigDecimal("50.01"),"EFECTIVO",null);
-        assertThrows(IllegalArgumentException.class,()->controller.pay(request,auth));
-        verifyNoInteractions(payments,cash);
+        assertThrows(IllegalArgumentException.class,()->controller.pay(
+                "c4d2cf13-0df8-49e1-9c0a-fb0e8ec08cde",request,auth));
+        verify(payments,times(2)).findByIdempotencyKey("c4d2cf13-0df8-49e1-9c0a-fb0e8ec08cde");
+        verify(payments,never()).save(any());
+        verify(charges).lockById(5L);
+        verifyNoInteractions(cash);
     }
 
     @Test void recordsPaymentAndCashInSameOperation(){
         var item=pending();when(charges.lockById(5L)).thenReturn(Optional.of(item));
-        var receipt=controller.pay(new FinanceController.PaymentInput(5L,new BigDecimal("20.00"),"YAPE","OP123"),auth);
+        var receipt=controller.pay("c4d2cf13-0df8-49e1-9c0a-fb0e8ec08cde",
+                new FinanceController.PaymentInput(5L,new BigDecimal("20.00"),"YAPE","OP123"),auth);
         assertEquals(new BigDecimal("20.00"),receipt.importe());
         assertEquals(new BigDecimal("20.00"),item.getPagado());
         assertEquals(1,savedPayments.size());
@@ -86,6 +92,7 @@ class FinanceControllerTest {
         assertEquals(21L,entry.getPayment().getId());
         assertEquals("INGRESO",entry.getTipo());
         assertEquals(0,new BigDecimal("20.00").compareTo(entry.getImporte()));
+        assertEquals("c4d2cf13-0df8-49e1-9c0a-fb0e8ec08cde",savedPayments.get(0).getIdempotencyKey());
     }
 
     @Test void reversesPaymentWithoutDeletingItAndAdjustsCharge(){
@@ -106,5 +113,29 @@ class FinanceControllerTest {
         assertEquals("Error de digitación",payment.getReversalReason());
         assertEquals(1,savedCashEntries.size());
         assertEquals("EGRESO",savedCashEntries.get(0).getTipo());
+    }
+
+    @Test void replaysTheSamePaymentForAnIdempotencyKey(){
+        var charge=pending();
+        var payment=StudentPayment.builder().id(21L).charge(charge).importe(new BigDecimal("20.00"))
+                .medio("YAPE").referencia("OP123").registradoPor("secretaria")
+                .idempotencyKey("c4d2cf13-0df8-49e1-9c0a-fb0e8ec08cde").build();
+        when(payments.findByIdempotencyKey(payment.getIdempotencyKey())).thenReturn(Optional.of(payment));
+        var result=controller.pay(payment.getIdempotencyKey(),
+                new FinanceController.PaymentInput(5L,new BigDecimal("20.00"),"YAPE","OP123"),auth);
+        assertEquals(21L,result.id());
+        verifyNoInteractions(charges,cash);
+    }
+
+    @Test void rejectsReusingAnIdempotencyKeyForAnotherRequest(){
+        var charge=pending();
+        var payment=StudentPayment.builder().id(21L).charge(charge).importe(new BigDecimal("20.00"))
+                .medio("YAPE").referencia("OP123").registradoPor("secretaria")
+                .idempotencyKey("c4d2cf13-0df8-49e1-9c0a-fb0e8ec08cde").build();
+        when(payments.findByIdempotencyKey(payment.getIdempotencyKey())).thenReturn(Optional.of(payment));
+        assertThrows(pe.edu.blenkir.ssacb.common.ConflictException.class,()->controller.pay(
+                payment.getIdempotencyKey(),
+                new FinanceController.PaymentInput(5L,new BigDecimal("19.00"),"YAPE","OP123"),auth));
+        verifyNoInteractions(charges,cash);
     }
 }

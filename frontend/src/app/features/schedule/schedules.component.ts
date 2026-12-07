@@ -21,8 +21,8 @@ export class SchedulesComponent implements OnInit {
   ngOnInit(){this.load();if(this.auth.role==='ADMINISTRADOR')this.api.courses().subscribe(x=>this.courses=x);}
   load(){this.api.schedules().subscribe({next:x=>this.items=x,error:e=>this.message=e?.error?.message||'No se pudieron consultar los horarios.'});}
   get filtered(){const q=(this.query||'').toLowerCase().trim();return this.items.filter(h=>{const text=`${h.curso} ${h.grado} ${h.seccion}`.toLowerCase();return (!q||text.includes(q))&&(!this.dayFilter||h.diaSemana===this.dayFilter);});}
-  edit(h:any){this.form={id:h.id,cursoId:h.cursoId,diaSemana:h.diaSemana,horaInicio:h.horaInicio,horaFin:h.horaFin,aula:h.aula||''};}
+  edit(h:any){this.form={id:h.id,version:h.version,cursoId:h.cursoId,diaSemana:h.diaSemana,horaInicio:h.horaInicio,horaFin:h.horaFin,aula:h.aula||''};}
   reset(){this.form={cursoId:null,diaSemana:1,horaInicio:'08:00',horaFin:'08:45',aula:''};}
-  save(){const req=this.form.id?this.api.updateSchedule(this.form.id,this.form):this.api.addSchedule(this.form);req.subscribe({next:()=>{this.message='';this.reset();this.load();},error:e=>this.message=e?.error?.message||'No se pudo guardar.'});}
+  save(){const req=this.form.id?this.api.updateSchedule(this.form.id,this.form):this.api.addSchedule(this.form);req.subscribe({next:()=>{this.message='';this.reset();this.load();},error:e=>{this.message=e?.error?.message||'No se pudo guardar.';if(e.status===409){this.reset();this.load();}}});}
   remove(id:number){this.api.deleteSchedule(id).subscribe({next:()=>this.load(),error:e=>this.message=e?.error?.message||'No se pudo eliminar.'});}
 }

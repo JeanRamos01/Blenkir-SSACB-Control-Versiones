@@ -23,6 +23,8 @@ import pe.edu.blenkir.ssacb.reporting.*;
 
 import jakarta.persistence.*;
 import lombok.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import pe.edu.blenkir.ssacb.year.AcademicYear;
 
 import java.time.LocalDate;
 
@@ -54,4 +56,9 @@ public class SchoolCalendarEvent {
 
     @Column(name="created_by",length=80)
     private String createdBy;
+
+    @ManyToOne(fetch=FetchType.LAZY)
+    @JoinColumn(name="academic_year_id")
+    @JsonIgnore
+    private AcademicYear academicYear;
 }

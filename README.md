@@ -115,6 +115,11 @@ Las migraciones académicas nuevas están en `backend/src/main/resources/db/migr
 - `V4__school_calendar_and_payment_reversal.sql`: crea eventos escolares y trazabilidad de reversión de pagos.
 - `V5__search_and_filter_indexes.sql`: agrega índices de búsqueda y filtrado a registros frecuentes.
 - `V6__competency_active_and_audit_reason.sql`: agrega estado activo a competencias, motivo de auditoría y tabla de revisión histórica.
+- `V7__audit_concurrency_and_payment_idempotency.sql`: agrega datos de cambios de auditoría, versiones optimistas e idempotencia de pagos sin borrar registros.
+- `V8__academic_year_calendar_and_pedagogy.sql`: añade configuración por año, calendario, capacidades, planificación pedagógica y snapshots para cierres académicos, preservando los registros existentes.
+- `V9__institutional_management.sql`: añade referencias de sustento y salidas anticipadas en asistencia, destinatarios/lecturas de comunicados, carga semanal, trámites de traslado/retiro, emisión documental verificable, seguimiento confidencial de convivencia y configuración institucional. No almacena los archivos sustentatorios ni genera certificados oficiales.
+- `V10__academic_ranking_method.sql`: añade a cada año escolar el método institucional de ranking (`WEIGHTED` por defecto o `ARITHMETIC`), sin modificar calificaciones existentes.
+- `V11__academic_report_indexes.sql`: agrega índices para consultas filtradas de ranking, informes y exportaciones; no elimina ni actualiza datos.
 
 En una base existente:
 
@@ -126,15 +131,15 @@ En una base existente:
 
 La migración es aditiva para los datos históricos: las asociaciones nuevas pueden quedar nulas para registros cuyo periodo no pueda determinarse. No se inventan asociaciones ni se eliminan las columnas antiguas. En Render, configura `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `FLYWAY_ENABLED=true` y el origen CORS antes del arranque.
 
-Si una migración falló previamente y Flyway conserva una entrada fallida o el checksum antiguo, realiza un despliegue controlado con:
-
-```text
-FLYWAY_REPAIR_ON_MIGRATE=true
-```
-
-Usa esta opción únicamente durante el reintento autorizado. Después de confirmar `flyway_schema_history.success=true` para las migraciones aplicadas, vuelve a configurarla como `false`.
+Si una migración falla o hay una discrepancia de checksum, no intentes repararla al arrancar la aplicación: Spring Boot no ejecuta `flyway repair` mediante una propiedad de configuración. Inspecciona primero el estado de la base y `flyway_schema_history`, prepara un respaldo y sigue un procedimiento Flyway `repair` aprobado por el responsable de la base. No marques una migración como reparada hasta validar manualmente sus cambios y el estado de los datos.
 
 La corrección de `V2__academic_years_and_periods.sql` elimina la extracción automática de año con texto libre y conserva esos registros históricos en `academic_migration_review` para revisión humana. No asigna relaciones académicas inventadas.
+
+`V9` se entrega como migración aditiva; no se ha aplicado a una base real. Antes de desplegarla, pruébala en una copia PostgreSQL, revisa `ddl-auto: validate`, genera y verifica un respaldo restaurable y ejecuta la migración solo con autorización del responsable. El endpoint de verificación documental es público y responde únicamente con institución, tipo, fecha y validez, sin datos del estudiante.
+
+`V10` y `V11` requieren respaldo, revisión del SQL y prueba en una copia PostgreSQL antes de su aplicación autorizada; no se han aplicado a una base real. El ranking institucional promedia primero las evaluaciones del curso conforme al método configurado para el año y luego promedia los cursos del estudiante con igual ponderación. Solo asigna posición cuando todos los cursos seleccionados tienen evaluaciones y calificaciones completas; periodos no cerrados se identifican como provisionales. Esta métrica no es una clasificación oficial del MINEDU.
+
+La Fase 4 expone informes paginados y exportables en `/api/reports/consolidated`, ranking interno en `/api/reports/ranking` y prevalidación SIAGIE en `/api/exports/siagie/validation`. La validación revisa integridad local (identidad, matrícula, cursos y resultados de competencias); no certifica compatibilidad oficial con SIAGIE. Los informes limitan el acceso docente a sus cursos y no devuelven DNI a ese rol. La interfaz mantiene los archivos SIAGIE como exportaciones preparatorias.
 
 ### Prueba final local
 
@@ -193,6 +198,10 @@ Al inicializarse se crean esas cinco cuentas, un docente, un estudiante DEMO mat
 El umbral se aplica al promedio aritmético de las calificaciones registradas del estudiante por curso y periodo. Se genera una alerta al guardar calificaciones que lo hagan caer por debajo del umbral. Las alertas no se envían por correo; se consultan desde las sesiones autorizadas del administrador/docente, el estudiante afectado y su apoderado vinculado. El esquema actual no mantiene sesiones revocables: después de restablecer una contraseña, los JWT emitidos anteriormente pueden seguir vigentes hasta expirar.
 
 La tabla de alertas debe estar creada antes de desplegar esta versión porque JPA continúa validando el esquema. La migración no se ejecuta al arrancar: aplícala manualmente una sola vez a cada base que usará esta versión; hazlo primero en la base DEMO separada y verifica ahí el arranque. No despliegues la aplicación contra una base sin esa tabla. **No se ha verificado el despliegue real en Render desde este entorno.**
+
+## Respaldo y recuperación
+
+Consulta [docs/backup-recovery.md](docs/backup-recovery.md) para el procedimiento de respaldo lógico, retención recomendada y restauración en una base aislada. El repositorio no confirma qué plan de PostgreSQL tiene producción ni si sus respaldos administrados están habilitados; el operador debe comprobarlo y probar una restauración antes de considerar cubierta la recuperación.
 
 ## Restablecimiento de contraseñas
 

@@ -23,6 +23,6 @@ export class EnrollmentsComponent implements OnInit {
   get filtered(){const q=this.query.toLowerCase().trim();return this.items.filter(x=>(x.estudiante+' '+x.curso).toLowerCase().includes(q));}
   load(){this.api.enrollmentList().subscribe({next:x=>this.items=x,error:e=>this.failure(e)});}
   save(){if(!this.studentId||!this.courseId)return;this.saving=true;this.api.registerEnrollment(this.studentId,this.courseId).subscribe({next:()=>{this.saving=false;this.message='Matrícula guardada correctamente.';this.error=false;this.load();},error:e=>{this.saving=false;this.failure(e);}});}
-  status(x:any){this.api.enrollmentStatus(x.id,!x.activo).subscribe({next:()=>this.load(),error:e=>this.failure(e)});}
+  status(x:any){this.api.enrollmentStatus(x.id,!x.activo,x.version).subscribe({next:()=>this.load(),error:e=>{this.failure(e);if(e.status===409)this.load();}});}
   failure(e:any){this.error=true;this.message=e?.error?.message||'No se pudo completar la operación.';}
 }

@@ -79,7 +79,7 @@ public class SecurityConfig {
                             Map.of("message","No tienes permisos para realizar esta operación."));
                 }))
             .authorizeHttpRequests(a->a
-                .requestMatchers("/api/auth/**","/actuator/health").permitAll()
+                .requestMatchers("/api/auth/**","/api/academic-documents/verify/**","/actuator/health").permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

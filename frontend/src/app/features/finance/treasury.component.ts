@@ -19,7 +19,7 @@ import { AuthService } from '../../core/auth.service';
   <select class="form-select" [(ngModel)]="payment.cuentaId"><option [ngValue]="null">Cuenta pendiente</option><option *ngFor="let x of due" [ngValue]="x.id">#{{x.id}} · {{x.estudiante}} · {{x.concepto}} · S/ {{x.saldo|number:'1.2-2'}}</option></select>
   <input class="form-control" type="number" min="0.01" step="0.01" placeholder="Importe del abono" [(ngModel)]="payment.importe">
   <select class="form-select" [(ngModel)]="payment.medio"><option *ngFor="let m of media" [value]="m">{{m}}</option></select>
-  <input class="form-control" placeholder="Referencia de operación (opcional)" [(ngModel)]="payment.referencia"><button class="btn btn-primary" [disabled]="!payment.cuentaId||!(payment.importe>0)" (click)="pay()">Registrar pago</button></div>
+  <input class="form-control" placeholder="Referencia de operación (opcional)" [(ngModel)]="payment.referencia"><button class="btn btn-primary" [disabled]="paymentSaving||!payment.cuentaId||!(payment.importe>0)" (click)="pay()">Registrar pago</button></div>
 </section>
 <section class="panel"><div class="d-flex justify-content-between align-items-center mb-3"><h3 class="mb-0">Estado de cuentas ({{filtered.length}})</h3><input class="form-control search-input" placeholder="Buscar estudiante o concepto" [(ngModel)]="query"></div><div class="table-responsive"><table class="table table-hover"><thead><tr><th>Estudiante</th><th>Concepto</th><th>Periodo</th><th>Vence</th><th>Importe</th><th>Pagado</th><th>Saldo</th><th>Estado</th></tr></thead><tbody>
 <tr *ngFor="let x of filtered"><td>{{x.estudiante}}</td><td>{{x.concepto}}</td><td>{{x.periodo}}</td><td>{{x.vencimiento}}</td><td>S/ {{x.importe|number:'1.2-2'}}</td><td>S/ {{x.pagado|number:'1.2-2'}}</td><td class="fw-semibold">S/ {{x.saldo|number:'1.2-2'}}</td><td><span class="status" [class.ok]="x.estado==='PAGADO'" [class.warn]="x.estado==='PARCIAL'||x.estado==='PENDIENTE'" [class.bad]="x.estado==='VENCIDO'">{{x.estado}}</span></td></tr>
@@ -30,14 +30,14 @@ import { AuthService } from '../../core/auth.service';
 export class TreasuryComponent implements OnInit {
   private api=inject(FinanceApiService);auth=inject(AuthService);students:any[]=[];concepts:any[]=[];charges:any[]=[];payments:any[]=[];
   concept:any={nombre:'',importe:null};charge:any={estudianteId:null,conceptoId:null,periodo:'',vencimiento:''};
-  payment:any={cuentaId:null,importe:null,medio:'EFECTIVO',referencia:''};media=['EFECTIVO','TRANSFERENCIA','TARJETA','YAPE','PLIN'];query='';message='';error=false;
+  payment:any={cuentaId:null,importe:null,medio:'EFECTIVO',referencia:''};private paymentAttempt?:{fingerprint:string;key:string};paymentSaving=false;media=['EFECTIVO','TRANSFERENCIA','TARJETA','YAPE','PLIN'];query='';message='';error=false;
   ngOnInit(){this.load();this.api.students().subscribe(x=>this.students=x);}
   load(){this.api.concepts().subscribe(x=>this.concepts=x);this.api.charges().subscribe(x=>this.charges=x);this.api.payments().subscribe(x=>this.payments=x);}
   get due(){return this.charges.filter(c=>Number(c.saldo)>0);}
   get filtered(){const q=this.query.toLowerCase();return this.charges.filter(x=>(x.estudiante+' '+x.concepto).toLowerCase().includes(q));}
   createConcept(){this.api.createConcept(this.concept).subscribe({next:()=>{this.concept={nombre:'',importe:null};this.success('Concepto guardado.');this.load();},error:e=>this.failure(e)});}
   createCharge(){this.api.createCharge(this.charge).subscribe({next:()=>{this.success('Cuenta generada.');this.load();},error:e=>this.failure(e)});}
-  pay(){this.api.recordPayment(this.payment).subscribe({next:()=>{this.payment={cuentaId:null,importe:null,medio:'EFECTIVO',referencia:''};this.success('Pago registrado en Tesorería y Caja.');this.load();},error:e=>this.failure(e)});}
+  pay(){const request={...this.payment,importe:Number(this.payment.importe)};const fingerprint=JSON.stringify(request);if(!this.paymentAttempt||this.paymentAttempt.fingerprint!==fingerprint)this.paymentAttempt={fingerprint,key:crypto.randomUUID()};this.paymentSaving=true;this.api.recordPayment(request,this.paymentAttempt.key).subscribe({next:()=>{this.paymentSaving=false;this.paymentAttempt=undefined;this.payment={cuentaId:null,importe:null,medio:'EFECTIVO',referencia:''};this.success('Pago registrado en Tesorería y Caja.');this.load();},error:e=>{this.paymentSaving=false;this.failure(e);}});}
   reverse(p:any){const reason=prompt('Motivo obligatorio de la reversión:');if(!reason?.trim())return;this.api.reversePayment(p.id,reason.trim()).subscribe({next:()=>{this.success('Pago revertido y caja ajustada.');this.load()},error:e=>this.failure(e)});}
   success(m:string){this.message=m;this.error=false;}failure(e:any){this.message=e?.error?.message||'Operación no completada.';this.error=true;}
 }

@@ -23,6 +23,7 @@ import pe.edu.blenkir.ssacb.reporting.*;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import pe.edu.blenkir.ssacb.common.ConflictException;
 
 import java.time.LocalTime;
 import java.util.List;
@@ -54,7 +55,7 @@ class SchoolScheduleControllerTest {
         when(schedules.findAllByOrderByDiaSemanaAscHoraInicioAsc()).thenReturn(List.of(existing));
 
         var request=new SchoolScheduleController.ScheduleRequest(11L,1,
-                LocalTime.of(8,30),LocalTime.of(9,30),"A1");
+                LocalTime.of(8,30),LocalTime.of(9,30),"A1",null);
 
         assertThrows(IllegalArgumentException.class,()->controller.create(request,auth));
         verifyNoInteractions(audit);
@@ -63,8 +64,22 @@ class SchoolScheduleControllerTest {
     @Test
     void rejectsInvalidTimeRange(){
         var request=new SchoolScheduleController.ScheduleRequest(11L,1,
-                LocalTime.of(10,0),LocalTime.of(9,0),"A1");
+                LocalTime.of(10,0),LocalTime.of(9,0),"A1",null);
         assertThrows(IllegalArgumentException.class,()->controller.create(request,auth));
         verifyNoInteractions(courses,schedules,audit);
+    }
+
+    @SuppressWarnings("null")
+    @Test
+    void rejectsScheduleUpdateFromAnOldVersion(){
+        var existing=SchoolSchedule.builder().id(5L)
+                .course(Course.builder().id(10L).build()).version(4L).build();
+        when(schedules.findById(5L)).thenReturn(Optional.of(existing));
+        var request=new SchoolScheduleController.ScheduleRequest(10L,1,
+                LocalTime.of(8,0),LocalTime.of(9,0),"A1",3L);
+
+        assertThrows(ConflictException.class,()->controller.update(5L,request,auth));
+        verifyNoInteractions(courses);
+        verify(schedules,never()).save(any());
     }
 }

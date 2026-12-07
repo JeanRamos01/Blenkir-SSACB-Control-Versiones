@@ -43,4 +43,5 @@ public class Student {
     @Column(length=20) private String telefono;
     @Column(nullable=false) @Builder.Default private boolean activo = true;
     @OneToOne(fetch = FetchType.LAZY) @JoinColumn(name="usuario_id", unique=true) private UserAccount user;
+    @Version private Long version;
 }

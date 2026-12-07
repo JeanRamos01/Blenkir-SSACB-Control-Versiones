@@ -27,13 +27,11 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 public interface AcademicPeriodRepository extends JpaRepository<AcademicPeriod, Long> {
     Optional<AcademicPeriod> findByAcademicYear_IdAndNumber(Long academicYearId, Integer number);
-    List<AcademicPeriod> findByStatusAndEndDateLessThan(AcademicPeriod.Status status, LocalDate date);
     List<AcademicPeriod> findByAcademicYear_IdOrderByNumberAsc(Long academicYearId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from AcademicPeriod p where p.id = :id")

@@ -35,4 +35,5 @@ public class SchoolSchedule {
     @Column(nullable=false) private LocalTime horaInicio;
     @Column(nullable=false) private LocalTime horaFin;
     @Column(length=80) private String aula;
+    @Version private Long version;
 }

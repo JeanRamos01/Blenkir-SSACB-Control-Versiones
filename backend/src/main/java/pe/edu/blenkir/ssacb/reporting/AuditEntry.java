@@ -23,10 +23,12 @@ import pe.edu.blenkir.ssacb.reporting.*;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.Immutable;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name="auditoria_blenkir")
+@Immutable
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class AuditEntry {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
@@ -36,4 +38,8 @@ public class AuditEntry {
     @Column(nullable=false,length=60) private String entidad;
     @Column(nullable=false,length=80) private String referencia;
     @Column(length=2000) private String motivo;
+    @Column(name="valor_anterior",length=4000) private String valorAnterior;
+    @Column(name="valor_nuevo",length=4000) private String valorNuevo;
+    @Column(name="autorizado_por",length=80) private String autorizadoPor;
+    @Column(nullable=false,length=20) @Builder.Default private String resultado="EXITOSO";
 }
