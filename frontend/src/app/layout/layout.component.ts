@@ -6,10 +6,11 @@ import { AuthService } from '../core/auth.service';
 @Component({
  selector:'app-layout',standalone:true,imports:[CommonModule,RouterOutlet,RouterLink,RouterLinkActive],
  template:`
- <div class="app-shell">
-   <aside class="sidebar">
+ <div class="app-shell" (keydown.escape)="closeMenu()">
+   <button *ngIf="menuOpen" class="mobile-menu-backdrop" type="button" aria-label="Cerrar menú" (click)="closeMenu()"></button>
+   <aside class="sidebar" [class.mobile-open]="menuOpen" [attr.aria-hidden]="!menuOpen && isMobile">
      <div class="brand-box"><img src="assets/logo.png" alt="Blenkir"><div><b>Colegios</b><strong>Blenkir</strong><small>¡Piensa en grande!</small></div></div>
-     <nav>
+     <nav (click)="handleNavClick($event)">
        <a routerLink="/dashboard" routerLinkActive="active"><i class="bi bi-house-fill"></i> Inicio</a>
        <ng-container [ngSwitch]="auth.role">
          <ng-container *ngSwitchCase="'ADMINISTRADOR'">
@@ -83,7 +84,10 @@ import { AuthService } from '../core/auth.service';
    </aside>
    <section class="main-area">
      <header class="topbar">
-       <div><h1>{{title}}</h1><span>Sistema de Seguimiento Académico (SSACB)</span></div>
+       <div class="topbar-heading">
+         <button class="mobile-menu-toggle" type="button" aria-label="Abrir menú" [attr.aria-expanded]="menuOpen" (click)="toggleMenu()"><i class="bi" [ngClass]="menuOpen ? 'bi-x-lg' : 'bi-list'"></i></button>
+         <div class="topbar-title"><h1>{{title}}</h1><span>Sistema de Seguimiento Académico (SSACB)</span></div>
+       </div>
        <div class="user"><div class="avatar">{{initials}}</div><div><b>{{auth.session?.displayName}}</b><small>{{roleLabel}}</small></div><button class="btn btn-sm btn-outline-secondary" (click)="logout()">Salir</button></div>
      </header>
      <main class="content"><router-outlet></router-outlet></main>
@@ -92,6 +96,13 @@ import { AuthService } from '../core/auth.service';
 })
 export class LayoutComponent{
  auth=inject(AuthService); private router=inject(Router);
+ menuOpen = false;
+ get isMobile(){return typeof window !== 'undefined' && window.matchMedia('(max-width: 780px)').matches;}
+ toggleMenu(){this.menuOpen=!this.menuOpen;}
+ closeMenu(){this.menuOpen=false;}
+ handleNavClick(event: MouseEvent){
+   if ((event.target as HTMLElement).closest('a[routerLink]')) this.closeMenu();
+ }
  get roleLabel(){return ({ADMINISTRADOR:'Administrador',SECRETARIA:'Secretaría',DOCENTE:'Docente',ESTUDIANTE:'Estudiante',APODERADO:'Apoderado'} as any)[this.auth.role]||this.auth.role;}
  get title(){return this.auth.role==='SECRETARIA'?'Módulo de Secretaría':this.auth.role==='DOCENTE'?'Módulo Docente':this.auth.role==='ESTUDIANTE'?'Portal del Estudiante':this.auth.role==='APODERADO'?'Portal del Apoderado':'Sistema de Seguimiento Académico (SSACB)';}
  get initials(){return (this.auth.session?.displayName||'U').split(' ').slice(0,2).map(x=>x[0]).join('').toUpperCase();}

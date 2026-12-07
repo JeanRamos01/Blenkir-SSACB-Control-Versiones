@@ -2,13 +2,7 @@ import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ReportingApiService } from '../../core/services/reporting-api.service';
-
-type ExportKey = 'students' | 'enrollments' | 'competencies';
-
-interface ExportGroup {
-  grado: string;
-  seccion: string;
-}
+import { AuthService } from '../../core/auth.service';
 
 @Component({
   selector: 'app-reports',
@@ -24,6 +18,24 @@ interface ExportGroup {
         <i class="bi bi-printer"></i> Imprimir
       </button>
     </div>
+    <section class="panel mb-4" *ngIf="isTeacher">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+        <div><h3>Informes de mis cursos</h3><p class="text-muted mb-0">Consulta el rendimiento, las evaluaciones, los logros por competencias y la asistencia de tus estudiantes.</p></div>
+        <span class="status ok">Solo mis cursos asignados</span>
+      </div>
+      <div class="notice-grid mt-3" *ngIf="teacherCourses.length">
+        <article class="panel" *ngFor="let course of teacherCourses">
+          <h4>{{course.nombre}}</h4>
+          <p class="text-muted mb-2">{{course.grado}} {{course.seccion}} · {{course.academicYear}}</p>
+          <button class="btn btn-orange" [disabled]="reportBusy || rankingBusy" (click)="openTeacherCourse(course)">
+            Ver informe del curso
+          </button>
+        </article>
+      </div>
+      <div class="alert alert-info mt-3 mb-0" *ngIf="!teacherCourses.length">
+        No tienes cursos asignados en el año escolar seleccionado.
+      </div>
+    </section>
     <section class="panel mb-4 d-print-none">
       <h3>Ranking académico interno</h3>
       <p class="text-muted">Promedio por curso con ponderación institucional por año. No constituye una clasificación oficial del MINEDU.</p>
@@ -72,33 +84,7 @@ interface ExportGroup {
         </table>
       </div>
     </section>
-    <section class="mb-4 d-print-none">
-      <h3>Exportaciones Excel</h3>
-      <div class="panel filter-bar">
-        <label class="form-label" for="reports-export-grade">Grado</label>
-        <select id="reports-export-grade" class="form-select" [(ngModel)]="selectedGrade"
-          (ngModelChange)="onExportGradeChange($event)" [disabled]="exportBusy || !availableGrades.length">
-          <option *ngFor="let grade of availableGrades" [ngValue]="grade">{{grade}}</option>
-        </select>
-        <label class="form-label" for="reports-export-section">Sección</label>
-        <select id="reports-export-section" class="form-select" [(ngModel)]="selectedSection"
-          [disabled]="exportBusy || !availableSections.length">
-          <option *ngFor="let section of availableSections" [ngValue]="section">{{section}}</option>
-        </select>
-        <small class="text-muted">Cada descarga corresponde solo al grado y sección elegidos.</small>
-      </div>
-      <div class="export-grid">
-        <div class="panel" *ngFor="let item of exports">
-          <h4>{{item.title}}</h4>
-          <button class="btn btn-orange" [disabled]="exportBusy || !selectedGrade || !selectedSection"
-            (click)="downloadExport(item.key)">
-            <i class="bi bi-file-earmark-excel"></i> Descargar Excel
-          </button>
-        </div>
-      </div>
-    </section>
-    <div class="alert alert-danger" *ngIf="exportError">{{exportError}}</div>
-    <section class="panel mt-4">
+    <section class="panel mt-4" id="teacher-report">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div><h3>Informe académico consolidado</h3><p class="text-muted mb-0">Resultados, competencias y asistencia consultados desde el servidor.</p></div>
         <div class="d-flex gap-2">
@@ -107,8 +93,8 @@ interface ExportGroup {
         </div>
       </div>
       <div class="filter-bar mt-3">
-        <label class="form-label">Docente</label>
-        <select class="form-select" [(ngModel)]="reportTeacherId">
+        <label class="form-label" *ngIf="!isTeacher">Docente</label>
+        <select class="form-select" [(ngModel)]="reportTeacherId" *ngIf="!isTeacher">
           <option [ngValue]="null">Todos</option>
           <option *ngFor="let teacher of availableTeachers" [ngValue]="teacher.id">{{teacher.name}}</option>
         </select>
@@ -123,16 +109,16 @@ interface ExportGroup {
       <div class="alert alert-danger mt-3" *ngIf="reportError">{{reportError}}</div>
       <div class="table-responsive mt-3" *ngIf="reportPage">
         <table class="table table-sm">
-          <thead><tr><th>DNI</th><th>Estudiante</th><th>Grado / sección</th><th>Curso / docente</th><th>Nota promedio</th><th>Evaluaciones</th><th>Competencias</th><th>Asistencia</th><th>Matrícula</th></tr></thead>
+          <thead><tr><th *ngIf="!isTeacher">DNI</th><th>Estudiante</th><th>Grado / sección</th><th>Curso / docente</th><th>Nota promedio</th><th>Evaluaciones</th><th>Competencias</th><th>Asistencia</th><th>Matrícula</th></tr></thead>
           <tbody><tr *ngFor="let row of reportPage.content">
-            <td>{{row.dni || '—'}}</td><td>{{row.lastName}}, {{row.firstName}}</td><td>{{row.grade}} {{row.section}}</td>
+            <td *ngIf="!isTeacher">{{row.dni || '—'}}</td><td>{{row.lastName}}, {{row.firstName}}</td><td>{{row.grade}} {{row.section}}</td>
             <td>{{row.courseName}}<small class="d-block text-muted">{{row.teacherName || 'Sin docente'}}</small></td>
             <td>{{row.average ?? '—'}}<small class="d-block text-muted">{{row.evaluationStatus}}</small></td>
             <td><span *ngFor="let evaluation of row.evaluations; let last=last">{{evaluation.name}}: {{evaluation.score ?? 'Pendiente'}}<span *ngIf="!last"> · </span></span></td>
             <td><span *ngFor="let result of row.competencies; let last=last">{{result.competency}} ({{result.level}})<span *ngIf="result.conclusion">: {{result.conclusion}}</span><span *ngIf="!last"> · </span></span></td>
             <td>{{row.attendance.total}} registros · {{row.attendance.attendancePercent ?? '—'}}%</td>
             <td>{{row.enrollmentActive?'Activa':'Inactiva'}}</td>
-          </tr><tr *ngIf="!reportPage.content.length"><td colspan="9" class="text-center text-muted">Sin registros para los filtros seleccionados.</td></tr></tbody>
+          </tr><tr *ngIf="!reportPage.content.length"><td [attr.colspan]="isTeacher ? 8 : 9" class="text-center text-muted">Sin registros para los filtros seleccionados.</td></tr></tbody>
         </table>
       </div>
       <div class="d-flex justify-content-between align-items-center mt-2" *ngIf="reportPage">
@@ -147,14 +133,10 @@ interface ExportGroup {
 })
 export class ReportsComponent implements OnInit {
   api = inject(ReportingApiService);
+  private auth = inject(AuthService);
   courses: any[] = [];
   years: any[] = [];
   periods: any[] = [];
-  groups: ExportGroup[] = [];
-  selectedGrade = '';
-  selectedSection = '';
-  exportBusy = false;
-  exportError = '';
   rankingYearId: number | null = null;
   rankingPeriodId: number | null = null;
   rankingGrade = '';
@@ -168,21 +150,18 @@ export class ReportsComponent implements OnInit {
   reportBusy = false;
   reportError = '';
   reportPage: any = null;
+  private coursesLoaded = false;
+  private yearsLoaded = false;
+  private initialized = false;
 
-  exports: { key: ExportKey; title: string }[] = [
-    { key: 'students', title: 'Padrón de estudiantes' },
-    { key: 'enrollments', title: 'Matrículas por curso' },
-    { key: 'competencies', title: 'Logros por competencias' }
-  ];
-
-  get availableGrades(): string[] {
-    return [...new Set(this.groups.map(group => group.grado))];
+  get isTeacher(): boolean {
+    return this.auth.role === 'DOCENTE';
   }
 
-  get availableSections(): string[] {
-    return this.groups
-      .filter(group => group.grado === this.selectedGrade)
-      .map(group => group.seccion);
+  get teacherCourses(): any[] {
+    return this.courses
+      .filter(course => course.activo && (!this.rankingYearId || course.academicYearId === this.rankingYearId))
+      .sort((first, second) => first.nombre.localeCompare(second.nombre));
   }
 
   get rankingCourses(): any[] {
@@ -215,27 +194,33 @@ export class ReportsComponent implements OnInit {
   ngOnInit(): void {
     this.api.courses().subscribe(courses => {
       this.courses = courses;
-      this.setDefaultRankingGroup();
+      this.coursesLoaded = true;
+      this.initializeReport();
     });
     this.api.academicYears().subscribe({
       next: years => {
         this.years = years;
-        const selected = years.find(year => year.status === 'ACTIVE') ?? years[0];
-        if (selected) this.rankingYearId = selected.id;
-        this.setDefaultRankingGroup();
-        this.loadPeriods();
+        this.yearsLoaded = true;
+        this.initializeReport();
       },
       error: () => this.rankingError = 'No se pudieron cargar los años escolares.'
     });
-    this.api.exportGroups().subscribe({
-      next: groups => {
-        this.groups = groups;
-        this.selectedGrade = this.availableGrades[0] ?? '';
-        this.selectedSection = this.availableSections[0] ?? '';
-      },
-      error: () => this.exportError = 'No se pudieron cargar los grados y secciones disponibles.'
-    });
-    this.load();
+  }
+
+  private initializeReport(): void {
+    if (this.initialized || !this.coursesLoaded || !this.yearsLoaded) return;
+    this.initialized = true;
+    const assignedYearIds = new Set(this.courses.map(course => course.academicYearId).filter(Boolean));
+    const selected = this.isTeacher
+      ? this.years.find(year => year.status === 'ACTIVE' && assignedYearIds.has(year.id))
+        ?? [...this.years].filter(year => assignedYearIds.has(year.id))
+          .sort((first, second) => second.year - first.year)[0]
+        ?? this.years.find(year => year.status === 'ACTIVE')
+        ?? this.years[0]
+      : this.years.find(year => year.status === 'ACTIVE') ?? this.years[0];
+    if (selected) this.rankingYearId = selected.id;
+    this.setDefaultRankingGroup();
+    this.loadPeriods();
   }
 
   loadPeriods(): void {
@@ -248,6 +233,39 @@ export class ReportsComponent implements OnInit {
       next: periods => { this.periods = periods; this.loadReport(0); },
       error: () => this.rankingError = 'No se pudieron cargar los periodos del año escolar.'
     });
+  }
+
+  openTeacherCourse(course: any): void {
+    this.rankingGrade = course.grado || '';
+    this.rankingSection = course.seccion || '';
+    this.rankingCourseId = course.id;
+    this.rankingResult = null;
+    this.rankingError = '';
+    if (course.academicYearId && course.academicYearId !== this.rankingYearId) {
+      this.rankingYearId = course.academicYearId;
+      this.rankingPeriodId = null;
+      this.periods = [];
+      this.api.periods(course.academicYearId).subscribe({
+        next: periods => {
+          this.periods = periods;
+          this.loadSelectedCourseReports();
+        },
+        error: error => {
+          this.rankingError = error?.error?.message || 'No se pudieron cargar los periodos del curso.';
+        }
+      });
+      return;
+    }
+    this.loadSelectedCourseReports();
+  }
+
+  private loadSelectedCourseReports(): void {
+    this.runRanking();
+    this.loadReport(0);
+    setTimeout(() => document.getElementById('teacher-report')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    }), 0);
   }
 
   private setDefaultRankingGroup(): void {
@@ -342,47 +360,4 @@ export class ReportsComponent implements OnInit {
     });
   }
 
-  onExportGradeChange(grade: string): void {
-    this.selectedGrade = grade;
-    this.selectedSection = this.availableSections[0] ?? '';
-  }
-
-  downloadExport(key: ExportKey): void {
-    if (this.exportBusy || !this.selectedGrade || !this.selectedSection) {
-      return;
-    }
-
-    const fileNames: Record<ExportKey, string> = {
-      students: 'padron_estudiantes',
-      enrollments: 'matriculas_por_curso',
-      competencies: 'logros_por_competencias'
-    };
-    this.exportBusy = true;
-    this.exportError = '';
-    this.api.downloadExport(key, 'xlsx', this.selectedGrade, this.selectedSection).subscribe({
-      next: blob => {
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `${fileNames[key]}_${this.filePart(this.selectedGrade)}_${this.filePart(this.selectedSection)}.xlsx`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(url);
-        this.exportBusy = false;
-      },
-      error: () => {
-        this.exportBusy = false;
-        this.exportError = 'No se pudo descargar el Excel del grado y sección seleccionados. Verifica tu sesión.';
-      }
-    });
-  }
-
-  private filePart(value: string): string {
-    const part = value.normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^A-Za-z0-9_-]+/g, '_')
-      .replace(/^_+|_+$/g, '');
-    return part || 'grupo';
-  }
 }

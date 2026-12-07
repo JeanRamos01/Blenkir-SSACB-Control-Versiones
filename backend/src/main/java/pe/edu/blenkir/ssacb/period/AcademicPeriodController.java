@@ -38,7 +38,6 @@ import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/academic-periods")
-@PreAuthorize("hasRole('ADMINISTRADOR')")
 public class AcademicPeriodController {
     private final AcademicYearRepository years;
     private final AcademicPeriodService service;
@@ -73,18 +72,21 @@ public class AcademicPeriodController {
                                         LocalDate endDate,String status) {}
 
     @GetMapping("/years")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','DOCENTE')")
     public List<AcademicYearSummary> years() {
         return years.findAll().stream()
                 .map(AcademicPeriodController::yearSummary).toList();
     }
 
     @PostMapping("/years")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public AcademicYear createYear(@Valid @RequestBody CreateYear request) {
         return service.createYear(request.year(),request.startDate(),request.endDate(),
                 request.educationLevel(),request.periodCount());
     }
 
     @PutMapping("/years/{yearId}/ranking-method")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public AcademicYearSummary configureRankingMethod(@PathVariable Long yearId,
             @Valid @RequestBody RankingMethodInput request,Authentication authentication) {
         AcademicYear year=years.findById(Objects.requireNonNull(yearId))
@@ -109,6 +111,7 @@ public class AcademicPeriodController {
     }
 
     @PostMapping("/years/{targetYearId}/copy-structure")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public AcademicYearStructureService.CopyResult copyStructure(@PathVariable Long targetYearId,
             @Valid @RequestBody CopyStructure request,Authentication authentication) {
         return structures.copyStructure(request.sourceYearId(),targetYearId,
@@ -116,6 +119,7 @@ public class AcademicPeriodController {
     }
 
     @GetMapping("/years/{yearId}")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','DOCENTE')")
     public List<AcademicPeriodSummary> periods(@PathVariable Long yearId) {
         if (years.findById(Objects.requireNonNull(yearId)).isEmpty()) {
             throw new IllegalArgumentException("Año escolar no encontrado.");
@@ -126,6 +130,7 @@ public class AcademicPeriodController {
     }
 
     @PutMapping("/{periodId}")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public AcademicPeriodSummary configure(@PathVariable Long periodId,
                                            @Valid @RequestBody ConfigurePeriod request,
                                            Authentication authentication) {
@@ -134,11 +139,13 @@ public class AcademicPeriodController {
     }
 
     @PostMapping("/{periodId}/open")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public AcademicPeriodSummary open(@PathVariable Long periodId, Authentication authentication) {
         return periodSummary(service.openPeriod(periodId,authentication.getName()));
     }
 
     @PostMapping("/{periodId}/close")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public AcademicPeriodSummary close(@PathVariable Long periodId,
                                        @Valid @RequestBody ClosePeriod request,
                                        Authentication authentication) {
@@ -146,6 +153,7 @@ public class AcademicPeriodController {
     }
 
     @PostMapping("/{periodId}/reopen")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public AcademicPeriodSummary reopen(@PathVariable Long periodId,
                                         @Valid @RequestBody ReopenPeriod request,
                                         Authentication authentication) {
@@ -153,11 +161,13 @@ public class AcademicPeriodController {
     }
 
     @GetMapping("/{periodId}/readiness")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public AcademicPeriodWorkflowService.Readiness readiness(@PathVariable Long periodId) {
         return workflow.readiness(periodId);
     }
 
     @GetMapping("/{periodId}/snapshots")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     public List<AcademicPeriodWorkflowService.SnapshotDto> snapshots(@PathVariable Long periodId,
             @RequestParam(required=false) Long revision) {
         return workflow.snapshots(periodId,revision);
